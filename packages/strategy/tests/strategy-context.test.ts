@@ -409,7 +409,7 @@ describe("StrategyContext", () => {
 
     expect(text).toBe(
       "StrategyContext{id=att-1, venueType=CEX, exchange=binance, segment=spot, type=Ticker, " +
-        "instruments=[BTC/USDT, ETH/USDT], warmingUp=false, reason=OWNER}",
+        "instruments=[BTC/USDT, ETH/USDT], data={}, warmingUp=false, reason=OWNER}",
     );
   });
 
@@ -421,6 +421,195 @@ describe("StrategyContext", () => {
   });
 });
 
+function withData() {
+  return valid().data({ "signal.score": "72.5", "signal.kind": "pump", a: "x" }).build();
+}
+
+describe("StrategyContext notice data", () => {
+  it("a context with no data answers the empty string and zero", () => {
+    for (const context of [
+      valid().build(),
+      valid().data(null).build(),
+      valid().data(undefined).build(),
+      valid().data({}).build(),
+      valid().data(new Map()).build(),
+      valid().build().detached(StrategyContext.REASON_OWNER),
+    ]) {
+      expect(context.getDataCount()).toBe(0);
+      expect(context.getData("signal.score")).toBe("");
+      expect(context.hasData("signal.score")).toBe(false);
+    }
+    expect(valid().data(null).build().equals(valid().build())).toBe(true);
+    expect(valid().data({}).build().equals(valid().build())).toBe(true);
+  });
+
+  it("the data is read by key as the text it was given", () => {
+    const context = withData();
+
+    expect(context.getDataCount()).toBe(3);
+    expect(context.getData("signal.score")).toBe("72.5");
+    expect(context.getData("signal.kind")).toBe("pump");
+    expect(context.hasData("signal.score")).toBe(true);
+    expect(context.hasData("signal")).toBe(false); // exact keys only
+    expect(context.hasData("SIGNAL.SCORE")).toBe(false); // case counts
+    expect(context.getData("missing")).toBe("");
+  });
+
+  it("a map and a plain object give the same data", () => {
+    const fromMap = valid().data(new Map([["signal.score", "72.5"], ["a", "x"]])).build();
+    const fromObject = valid().data({ "signal.score": "72.5", a: "x" }).build();
+
+    expect(fromMap.equals(fromObject)).toBe(true);
+    expect(fromMap.getData("a")).toBe("x");
+  });
+
+  it("a null or undefined key is asked for nothing", () => {
+    const context = withData();
+
+    expect(context.getData(null)).toBe("");
+    expect(context.getData(undefined)).toBe("");
+    expect(context.hasData(null)).toBe(false);
+    expect(context.hasData(undefined)).toBe(false);
+  });
+
+  it("a key that was given an empty value is told apart from a missing one", () => {
+    const context = valid().data({ note: "" }).build();
+
+    expect(context.getData("note")).toBe("");
+    expect(context.hasData("note")).toBe(true);
+    expect(context.hasData("other")).toBe(false);
+  });
+
+  it("a key of the data that is also an Object.prototype name is plain data", () => {
+    const context = valid().data({ toString: "x" }).build();
+
+    expect(context.getData("toString")).toBe("x");
+    expect(valid().build().hasData("toString")).toBe(false);
+    expect(valid().build().getData("constructor")).toBe("");
+  });
+
+  it("the keys come in ascending order of their characters whatever the order they were given", () => {
+    const unordered = new Map<string, string>();
+    for (const key of ["b", "a_1", "a.b", "a", "Z", "a1", "_x", "9"]) unordered.set(key, "v");
+    const context = valid().data(unordered).build();
+
+    const keys: string[] = [];
+    for (let i = 0; i < context.getDataCount(); i++) keys.push(context.getDataKey(i));
+
+    // '.' (46) < '9' (57) < 'Z' (90) < '_' (95) < 'a' (97): by code, not by locale.
+    expect(keys).toEqual(["9", "Z", "_x", "a", "a.b", "a1", "a_1", "b"]);
+  });
+
+  it("the order of the keys is by code unit, not by locale", () => {
+    // A locale order puts "a" before "B"; by code unit "B" (66) comes before "a" (97)
+    const context = valid().data({ a: "1", B: "2", é: "3", z: "4" }).build();
+
+    expect([0, 1, 2, 3].map((i) => context.getDataKey(i))).toEqual(["B", "a", "z", "é"]);
+  });
+
+  it("getDataKey out of range throws a RangeError", () => {
+    const context = withData();
+
+    expect(() => context.getDataKey(-1)).toThrow(RangeError);
+    expect(() => context.getDataKey(3)).toThrow(RangeError);
+    expect(() => context.getDataKey(1.5)).toThrow(RangeError);
+    expect(() => context.getDataKey(Number.NaN)).toThrow(RangeError);
+    expect(() => valid().build().getDataKey(0)).toThrow(RangeError);
+    expect(context.getDataKey(2)).toBe("signal.score");
+  });
+
+  it("changing the source after the setter does not reach a built context", () => {
+    const source = new Map([["signal.score", "10"]]);
+    const builder = valid().data(source);
+    source.set("signal.score", "99");
+    source.set("other", "x");
+
+    const context = builder.build();
+
+    expect(context.getDataCount()).toBe(1);
+    expect(context.getData("signal.score")).toBe("10");
+    expect(context.hasData("other")).toBe(false);
+
+    const object: Record<string, string> = { k: "1" };
+    const fromObject = valid().data(object).build();
+    object.k = "2";
+    object.j = "3";
+    expect(fromObject.getData("k")).toBe("1");
+    expect(fromObject.hasData("j")).toBe(false);
+  });
+
+  it("a key or a value that is not text is rejected", () => {
+    expect(() => valid().data(new Map([[null as unknown as string, "v"]]))).toThrow(TypeError);
+    expect(() => valid().data(new Map([[1 as unknown as string, "v"]]))).toThrow(TypeError);
+    expect(() => valid().data({ k: null as unknown as string })).toThrow(/k/);
+    expect(() => valid().data({ k: undefined as unknown as string })).toThrow(TypeError);
+    expect(() => valid().data({ k: 5 as unknown as string })).toThrow(TypeError);
+    expect(() => valid().data(["a"] as unknown as Record<string, string>)).toThrow(TypeError);
+    expect(() => valid().data("text" as unknown as Record<string, string>)).toThrow(TypeError);
+  });
+
+  it("a rejected data leaves the data the builder had", () => {
+    const builder = valid().data({ k: "1" });
+
+    expect(() => builder.data({ j: null as unknown as string })).toThrow(TypeError);
+    expect(builder.build().getData("k")).toBe("1");
+  });
+
+  it("a later data call replaces the earlier one, and null clears it", () => {
+    const builder = valid().data({ k: "1" }).data({ j: "2" });
+
+    expect(builder.build().hasData("k")).toBe(false);
+    expect(builder.build().getData("j")).toBe("2");
+    expect(builder.data(null).build().getDataCount()).toBe(0);
+  });
+
+  it("the data is kept as given with no limits of its own", () => {
+    const many = new Map<string, string>();
+    for (let i = 0; i < 40; i++) many.set(`key_${i}`, "v".repeat(300));
+
+    const context = valid().data(many).build();
+
+    expect(context.getDataCount()).toBe(40);
+    expect(context.getData("key_7")).toHaveLength(300);
+  });
+
+  it("detached keeps the data of the attachment", () => {
+    const attach = withData();
+
+    const detach = attach.detached(StrategyContext.REASON_OWNER);
+
+    expect(detach.getDataCount()).toBe(3);
+    expect(detach.getData("signal.score")).toBe("72.5");
+    expect(detach.getDataKey(0)).toBe("a");
+    expect(attach.getReason()).toBe("");
+  });
+
+  it("the data is part of equality", () => {
+    const base = valid().data({ k: "1" }).build();
+
+    expect(valid().data({ k: "1" }).build().equals(base)).toBe(true);
+    expect(valid().data({ k: "2" }).build().equals(base)).toBe(false);
+    expect(valid().data({ j: "1" }).build().equals(base)).toBe(false);
+    expect(valid().data({ k: "1", j: "1" }).build().equals(base)).toBe(false);
+    expect(base.equals(valid().data({ k: "1", j: "1" }).build())).toBe(false);
+  });
+
+  it("the order the data was given in is not part of equality", () => {
+    const one = valid().data(new Map([["a", "1"], ["b", "2"]])).build();
+    const other = valid().data(new Map([["b", "2"], ["a", "1"]])).build();
+
+    expect(one.equals(other)).toBe(true);
+  });
+
+  it("toString shows the data, sorted, and an empty one as braces", () => {
+    expect(valid().data({ "signal.score": "72.5" }).build().toString()).toContain(
+      "data={signal.score=72.5}",
+    );
+    expect(valid().data({ b: "2", a: "1" }).build().toString()).toContain("data={a=1, b=2}");
+    expect(valid().build().toString()).toContain("data={}");
+  });
+});
+
 /**
  * Pins the shape of the context that a layer reading it by name depends on.
  *
@@ -429,7 +618,8 @@ describe("StrategyContext", () => {
  * `getVenueType()` and `getType()`, which return an enum (`VenueType` and `MarketDataSource`);
  * every other accessor is a scalar. A caller that cannot read an enum compares the strings that
  * `getVenueTypeName()` and `getTypeName()` return instead, so those two are scalars as well: ten
- * scalar accessors in all. A new accessor, or an old one that changed its type, would be picked up
+ * scalar accessors in all, and the four that read the data of a notice (`getData`, `hasData`,
+ * `getDataCount`, `getDataKey`) make fourteen. A new accessor, or an old one that changed its type, would be picked up
  * by that layer without anyone deciding it should be; this test is where the decision gets made.
  */
 describe("StrategyContext accessor surface", () => {
@@ -438,7 +628,7 @@ describe("StrategyContext accessor surface", () => {
     .sort();
   const accessors = methods.filter((name) => /^(get|is|has)[A-Z]/.test(name));
 
-  it("the only accessors are ten scalars and two enums", () => {
+  it("the only accessors are fourteen scalars and two enums", () => {
     expect(accessors).toEqual(
       [
         "getId",
@@ -453,6 +643,10 @@ describe("StrategyContext accessor surface", () => {
         "hasInstrument",
         "isWarmingUp",
         "getReason",
+        "getData",
+        "hasData",
+        "getDataCount",
+        "getDataKey",
       ].sort(),
     );
   });
@@ -462,7 +656,7 @@ describe("StrategyContext accessor surface", () => {
   });
 
   it("the two enum accessors return the enums and every other accessor a scalar", () => {
-    const context = valid().instruments([BTC_USDT]).build();
+    const context = valid().instruments([BTC_USDT]).data({ a: "x" }).build();
     const scalars = new Set(["string", "number", "boolean"]);
 
     expect(Object.values(VenueType)).toContain(context.getVenueType());
@@ -472,12 +666,21 @@ describe("StrategyContext accessor surface", () => {
       const method = (context as unknown as Record<string, (arg?: unknown) => unknown>)[name] as (
         arg?: unknown,
       ) => unknown;
-      const argument = name === "getInstrument" ? 0 : name === "hasInstrument" ? "BTC/USDT" : undefined;
+      const argument =
+        name === "getInstrument" || name === "getDataKey"
+          ? 0
+          : name === "hasInstrument"
+            ? "BTC/USDT"
+            : name === "getData" || name === "hasData"
+              ? "a"
+              : undefined;
       expect(scalars.has(typeof method.call(context, argument)), name).toBe(true);
     }
   });
 
   it("no collection accessor is named like a bean property", () => {
     expect(methods).not.toContain("getInstruments");
+    expect(methods).not.toContain("getDataKeys");
+    expect(methods).not.toContain("getDataMap");
   });
 });

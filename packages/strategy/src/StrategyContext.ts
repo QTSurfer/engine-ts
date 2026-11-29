@@ -21,6 +21,8 @@ interface ContextFields {
   readonly instruments: readonly Instrument[];
   readonly warmingUp: boolean;
   readonly reason: string;
+  /** The entries of the notice, already sorted by the code units of their keys. */
+  readonly data: readonly (readonly [string, string])[];
 }
 
 /** Makes a context from checked fields; set when the class is defined, so its constructor can stay private. */
@@ -55,6 +57,11 @@ let create: (fields: ContextFields) => StrategyContext;
  * - `type`: the kind of data, a {@link MarketDataSource}: `Ticker`, `KLine` or `FundingRate`.
  *   `getTypeName()` gives it as the token `"ticker"`, `"kline"` or `"funding"`.
  *
+ * An attachment that comes from a notice of a signal channel also carries the `data` the notice
+ * was sent with: text values under text keys. They are read with `getData(key)`, `hasData(key)`,
+ * `getDataCount()` and `getDataKey(index)`, scalars like the rest, and a detach keeps them. An
+ * attachment that does not come from a notice has none.
+ *
  * Two contexts are equal, by {@link StrategyContext.equals}, when all their fields are equal.
  *
  * Port of com.wualabs.qtsurfer.engine.strategy.StrategyContext
@@ -86,6 +93,8 @@ export class StrategyContext {
   private readonly symbols: readonly string[];
   private readonly warming: boolean;
   private readonly endReason: string;
+  private readonly noticeData: ReadonlyMap<string, string>;
+  private readonly noticeKeys: readonly string[];
 
   private constructor(fields: ContextFields) {
     this.attachmentId = fields.id;
@@ -97,6 +106,8 @@ export class StrategyContext {
     this.symbols = Object.freeze(fields.instruments.map((instrument) => instrument.symbol()));
     this.warming = fields.warmingUp;
     this.endReason = fields.reason;
+    this.noticeData = new Map(fields.data);
+    this.noticeKeys = Object.freeze(fields.data.map(([key]) => key));
   }
 
   /** A builder with no field set: the instruments are empty and the strategy is not warming up. */
@@ -212,6 +223,50 @@ export class StrategyContext {
   }
 
   /**
+   * The text the notice that made the attachment carried under a key.
+   *
+   * @param key a key of the notice, for example `"signal.score"`
+   * @returns the value, or the empty string when the notice carried no such key, when `key` is
+   *   `null` or `undefined`, and for an attachment that does not come from a notice; never null.
+   *   `hasData(key)` tells a missing key from a key that was given an empty value
+   */
+  getData(key: string | null | undefined): string {
+    return typeof key === "string" ? (this.noticeData.get(key) ?? "") : "";
+  }
+
+  /**
+   * Whether the notice that made the attachment carried a key.
+   *
+   * @param key a key of the notice
+   * @returns `true` if the notice carried exactly this key; `false` for any other text, including
+   *   `null` and `undefined`
+   */
+  hasData(key: string | null | undefined): boolean {
+    return typeof key === "string" && this.noticeData.has(key);
+  }
+
+  /** How many entries the notice that made the attachment carried; `0` when it had none. */
+  getDataCount(): number {
+    return this.noticeKeys.length;
+  }
+
+  /**
+   * One key of the notice that made the attachment, the same text `getData(key)` and
+   * `hasData(key)` match. The keys come in ascending order of their characters (their UTF-16 code
+   * units), so two readers of the same notice get the same list.
+   *
+   * @param index a position from `0` to `getDataCount() - 1`
+   * @returns the key at `index`
+   * @throws RangeError if `index` is not an integer in range
+   */
+  getDataKey(index: number): string {
+    if (!Number.isInteger(index) || index < 0 || index >= this.noticeKeys.length) {
+      throw new RangeError(`Index ${index} out of bounds for length ${this.noticeKeys.length}`);
+    }
+    return this.noticeKeys[index] as string;
+  }
+
+  /**
    * The instruments of the attachment as typed values, in the order they were given to the
    * builder. This is the view for TypeScript code; it is deliberately not named `getInstruments`,
    * because `getInstrumentCount()` and `getInstrument(index)` are the scalar way to read them.
@@ -247,7 +302,11 @@ export class StrategyContext {
       this.dataType === other.dataType &&
       this.instruments.length === other.instruments.length &&
       this.instruments.every((instrument, i) => instrument.equals(other.instruments[i])) &&
-      this.endReason === other.endReason
+      this.endReason === other.endReason &&
+      this.noticeKeys.length === other.noticeKeys.length &&
+      this.noticeKeys.every(
+        (key, i) => key === other.noticeKeys[i] && this.noticeData.get(key) === other.noticeData.get(key),
+      )
     );
   }
 
@@ -255,7 +314,9 @@ export class StrategyContext {
     return (
       `StrategyContext{id=${this.attachmentId}, venueType=${this.venue}, ` +
       `exchange=${this.exchangeName}, segment=${this.segmentName}, type=${this.dataType}, ` +
-      `instruments=[${this.symbols.join(", ")}], warmingUp=${this.warming}, ` +
+      `instruments=[${this.symbols.join(", ")}], ` +
+      `data={${this.noticeKeys.map((key) => `${key}=${this.noticeData.get(key)}`).join(", ")}}, ` +
+      `warmingUp=${this.warming}, ` +
       `reason=${this.endReason}}`
     );
   }
@@ -270,7 +331,8 @@ export class StrategyContext {
       .type(context.dataType)
       .instruments(context.instruments)
       .warmingUp(context.warming)
-      .reason(context.endReason);
+      .reason(context.endReason)
+      .data(context.noticeData);
   }
 }
 
@@ -289,6 +351,7 @@ export class StrategyContextBuilder {
   private instrumentValues: readonly Instrument[] = Object.freeze([]);
   private warmingFlag = false;
   private reasonText = "";
+  private dataEntries: readonly (readonly [string, string])[] = Object.freeze([]);
 
   /** The attachment's identity. Required, not blank. */
   id(id: string | null | undefined): this {
@@ -360,6 +423,40 @@ export class StrategyContextBuilder {
   }
 
   /**
+   * The `data` of the notice that made the attachment: text values under text keys, given as a
+   * `Map` or a plain object. Optional: `null`, `undefined` or no entry, the default, means the
+   * attachment carries none. The entries are copied when this is called, sorted by the code units
+   * of their keys, and cannot be changed afterwards, so later changes to the argument do not reach
+   * the builder. The size and the content of the entries are the platform's to check: they are
+   * kept as given.
+   *
+   * @param data the entries, or `null`
+   * @throws TypeError if `data` is neither a `Map` nor an object, or a key or a value is not text
+   */
+  data(data: ReadonlyMap<string, string> | Readonly<Record<string, string>> | null | undefined): this {
+    if (data == null) {
+      this.dataEntries = Object.freeze([]);
+      return this;
+    }
+    if (typeof data !== "object" || Array.isArray(data)) {
+      throw new TypeError("data must be a Map or an object");
+    }
+    const entries: [string, string][] = [];
+    for (const [key, value] of data instanceof Map ? data : Object.entries(data)) {
+      if (typeof key !== "string") {
+        throw new TypeError("a data key must be text");
+      }
+      if (typeof value !== "string") {
+        throw new TypeError(`the data value of ${key} must be text`);
+      }
+      entries.push([key, value]);
+    }
+    entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    this.dataEntries = Object.freeze(entries.map((entry) => Object.freeze(entry)));
+    return this;
+  }
+
+  /**
    * Builds the context.
    *
    * @throws TypeError if `id`, `exchange`, `venueType` or `type` is null or undefined
@@ -384,6 +481,7 @@ export class StrategyContextBuilder {
       instruments: this.instrumentValues,
       warmingUp: this.warmingFlag,
       reason: this.reasonText,
+      data: this.dataEntries,
     });
   }
 }
