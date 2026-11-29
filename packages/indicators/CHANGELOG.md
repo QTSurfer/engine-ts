@@ -1,5 +1,12 @@
 # @qtsurfer/indicators
 
+## 0.20.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @qtsurfer/core@0.20.0
+
 ## 0.19.0
 
 ### Minor Changes
