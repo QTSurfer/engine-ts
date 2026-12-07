@@ -33,10 +33,10 @@ export interface Strategy {
    *
    * In a backtest the engine calls it once, before the first event, with its own source: a venue
    * of type `VenueType.CEX`, the `"spot"` segment, and data of type `MarketDataSource.Ticker` or
-   * `MarketDataSource.KLine` according to what the run replays. A strategy that relies on this
-   * hook therefore behaves the same in a backtest. A strategy that has instruments of its own
-   * before the first event is reported with those; otherwise the context has none, because the
-   * engine does not read the data ahead of the run.
+   * `MarketDataSource.KLine` according to what the run replays. Its instruments are those of the
+   * data the run replays, together with those the strategy holds before the run, whether or not
+   * the strategy accepts them, sorted by symbol. A strategy that relies on this hook therefore
+   * behaves the same in a backtest.
    *
    * It runs synchronously, in order with `update`: no event is being processed while it runs.
    * Like `update`, it may emit signals, and they are handled the same way. In a backtest a signal
