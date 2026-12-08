@@ -60,6 +60,7 @@ much*; the `feeLeg` says *in which asset*:
 | `pipeline-quote-fees.json` | pipeline | FeeLeg.QUOTE — fee in QUOTE both sides, buy fee reserved at sizing → round trip 1000 → 1097.802198, all fees in quote (2.097902), no base entry |
 | `run-two-instruments-all-in.json` | run | one position per instrument over one balance: an all-in entry leaves nothing for the other instrument, whose later sell has no position |
 | `run-two-instruments-lock-50.json` | run | overlapping positions of two instruments, each entry 50% of the funds with the realized profit |
+| `run-two-instruments-lock-60.json` | run | the cap on what is not locked: with 60% of the funds in one position, the entry on the other instrument takes the 40% left |
 
 ## Sync rule
 

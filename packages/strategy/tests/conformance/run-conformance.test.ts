@@ -13,7 +13,7 @@ import { BacktestRunner } from "../../src/execution/BacktestRunner";
  * fees, yields and final equity it produced. See fixtures/README.md.
  */
 
-const FIXTURES = ["run-two-instruments-all-in", "run-two-instruments-lock-50"];
+const FIXTURES = ["run-two-instruments-all-in", "run-two-instruments-lock-50", "run-two-instruments-lock-60"];
 
 /** The Java numbers are exact decimals; this engine computes in floating point. */
 const RELATIVE_TOLERANCE = 1e-12;
