@@ -78,6 +78,13 @@ export class IndicatorMeta {
    * name, in camel case. A key has a constant here when more than one indicator writes it.
    */
   static readonly PERIODS = "periods";
+  /**
+   * How the variance behind an indicator is worked out, written only when it is not the exact
+   * default, so that a stored column says it was computed with {@link IndicatorMeta.FAST_PRECISION}.
+   */
+  static readonly PRECISION = "precision";
+  /** The only value {@link IndicatorMeta.PRECISION} takes: the O(1) variance. */
+  static readonly FAST_PRECISION = "fast";
   /** The single period of an indicator that takes just one. */
   static readonly PERIOD = "period";
   /** Period of the fast average of an indicator that crosses two. */
@@ -185,6 +192,17 @@ export class IndicatorMeta {
       this.values.set(IndicatorMeta.VISIBILITY, IndicatorMeta.HIDDEN);
     } else {
       this.values.delete(IndicatorMeta.VISIBILITY);
+    }
+    return this;
+  }
+
+  /** Sets `precision`; `false` (the exact variance) removes the entry: the default is expressed by absence. */
+  setFastPrecision(fast: boolean): this {
+    this.assertWritable();
+    if (fast) {
+      this.values.set(IndicatorMeta.PRECISION, IndicatorMeta.FAST_PRECISION);
+    } else {
+      this.values.delete(IndicatorMeta.PRECISION);
     }
     return this;
   }

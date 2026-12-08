@@ -105,7 +105,10 @@ export class BollingerBandsRTIndicator extends AbstractRTIndicator {
    */
   withPrecision(precision: VariancePrecision): this {
     this.stdDev.withPrecision(precision);
-    return this;
+    const written = (meta: IndicatorMeta) => meta.setFastPrecision(precision === "fast");
+    this._upper.withMeta(written);
+    this._lower.withMeta(written);
+    return this.withMeta(written);
   }
 
   get precision(): VariancePrecision {

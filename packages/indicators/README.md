@@ -63,7 +63,11 @@ const bands = new BollingerBandsRTIndicator(200, 2).withPrecision("fast"); // O(
 bands.precision; // "fast"; "exact" is the default
 ```
 
-About 40 ns per update at any period for `"fast"`, against 60 ns at 20 periods, 380 ns at 200 and 1.6 µs at 1,000 for `"exact"`. The Java engine has the same two precisions and gives the same digits. The precision is set from the API only, not from the IR or QTScript.
+About 40 ns per update at any period for `"fast"`, against 60 ns at 20 periods, 380 ns at 200 and 1.6 µs at 1,000 for `"exact"`. The Java engine has the same two precisions and gives the same digits. The group builders `stdDev`, `variance`, `bollinger` and `bollingerPercentB` take the precision as an optional last argument (with `bollinger` and `bollingerPercentB`, after the multiplier), and what is computed fast says so in its metadata (`precision=fast`; the exact default writes nothing). A `bollingerBandwidth` of fast bands reads them. Default names do not tell the precisions apart, so name both to hold them in one group.
+
+```ts
+group.addPrice().bollinger("bb", 200, 2, "fast").stdDev("sd", "price", 50, "fast");
+```
 
 ## Builder vocabulary
 

@@ -97,9 +97,12 @@ export class VarianceRTIndicator extends AbstractDecorableIncrementalRTIndicator
    * the window holds at that moment.
    */
   withPrecision(precision: VariancePrecision): this {
+    if (precision !== "exact" && precision !== "fast") {
+      throw new RangeError(`precision must be "exact" or "fast": ${String(precision)}`);
+    }
     this._precision = precision;
     this.fastStarted = false;
-    return this;
+    return this.withMeta((meta) => meta.setFastPrecision(precision === "fast"));
   }
 
   get precision(): VariancePrecision {

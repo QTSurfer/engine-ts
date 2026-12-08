@@ -51,7 +51,7 @@ export class StandardDeviationRTIndicator extends AbstractRTIndicator {
   /** Chooses how the variance behind the deviation is worked out: `"exact"` (the default) or the O(1) `"fast"`. */
   withPrecision(precision: VariancePrecision): this {
     this._variance.withPrecision(precision);
-    return this;
+    return this.withMeta((meta) => meta.setFastPrecision(precision === "fast"));
   }
 
   get precision(): VariancePrecision {
