@@ -12,7 +12,7 @@ import { MmaRTIndicator } from "$averages/MmaRTIndicator";
 import { KamaRTIndicator } from "$averages/KamaRTIndicator";
 import { AtrRTIndicator } from "$indicators/AtrRTIndicator";
 import { StandardDeviationRTIndicator } from "$statistics/StandardDeviationRTIndicator";
-import { VarianceRTIndicator } from "$statistics/VarianceRTIndicator";
+import { VarianceRTIndicator, type VariancePrecision } from "$statistics/VarianceRTIndicator";
 import { VolatilityRTIndicator } from "$helpers/VolatilityRTIndicator";
 import { PercentVolatilityRTIndicator } from "$helpers/PercentVolatilityRTIndicator";
 import { BollingerPercentBRTIndicator } from "$bollinger/BollingerPercentBRTIndicator";
@@ -285,9 +285,18 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
 
   bollinger(): this;
   bollinger(periods: number): this;
-  bollinger(periods: number, k: number): this;
-  bollinger(name: string, periods: number, k: number): this;
-  bollinger(nameOrPeriods?: string | number, periodsOrK?: number, k?: number): this {
+  /**
+   * `precision` says how the variance behind the bands is worked out: `"exact"` (the default) or the
+   * O(1) `"fast"`. The default name does not tell them apart: to hold both in one group, name them.
+   */
+  bollinger(periods: number, k: number, precision?: VariancePrecision): this;
+  bollinger(name: string, periods: number, k: number, precision?: VariancePrecision): this;
+  bollinger(
+    nameOrPeriods?: string | number,
+    periodsOrK?: number,
+    kOrPrecision?: number | VariancePrecision,
+    precision?: VariancePrecision,
+  ): this {
     if (nameOrPeriods == null) {
       return this.bollinger(20, 2);
     }
@@ -297,9 +306,12 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
         InstrumentGroupRTIndicator.PREFIX_BOLLINGER + nameOrPeriods + "_" + kVal,
         nameOrPeriods,
         kVal,
+        kOrPrecision as VariancePrecision | undefined,
       );
     }
-    const bollinger = new BollingerBandsRTIndicator(periodsOrK!, k!);
+    const bollinger = new BollingerBandsRTIndicator(periodsOrK!, kOrPrecision as number).withPrecision(
+      precision ?? "exact",
+    );
     return this.add(nameOrPeriods, bollinger)
       .add(nameOrPeriods + InstrumentGroupRTIndicator.SUBFIX_BOLLINGER_UPPER, bollinger.getUpper())
       .add(nameOrPeriods + InstrumentGroupRTIndicator.SUBFIX_BOLLINGER_LOWER, bollinger.getLower());
@@ -440,48 +452,77 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
     );
   }
 
-  /** Standard deviation over `periods`, registered as `stdDev` + periods. */
-  stdDev(periods: number): this;
-  stdDev(name: string, periods: number): this;
+  /**
+   * Standard deviation over `periods`, registered as `stdDev` + periods. `precision` says how the variance is
+   * worked out, `"exact"` (the default) or the O(1) `"fast"`; the default name does not tell them apart.
+   */
+  stdDev(periods: number, precision?: VariancePrecision): this;
+  stdDev(name: string, periods: number, precision?: VariancePrecision): this;
   /** Standard deviation of another registered indicator. */
-  stdDev(name: string, indicator: string, periods: number): this;
-  stdDev(nameOrPeriods: string | number, periodsOrIndicator?: number | string, periods?: number): this {
+  stdDev(name: string, indicator: string, periods: number, precision?: VariancePrecision): this;
+  stdDev(
+    nameOrPeriods: string | number,
+    second?: number | string,
+    third?: number | VariancePrecision,
+    precision?: VariancePrecision,
+  ): this {
     if (typeof nameOrPeriods === "number") {
-      return this.stdDev(InstrumentGroupRTIndicator.PREFIX_STD_DEV + nameOrPeriods, nameOrPeriods);
+      return this.stdDev(
+        InstrumentGroupRTIndicator.PREFIX_STD_DEV + nameOrPeriods,
+        nameOrPeriods,
+        second as VariancePrecision | undefined,
+      );
     }
-    if (typeof periodsOrIndicator === "string") {
-      return this.decorate(nameOrPeriods, periodsOrIndicator, (source) =>
-        new StandardDeviationRTIndicator(source, periods!)
-          .withMeta(IndicatorMeta.PERIODS, periods)
-          .withMeta(IndicatorMeta.SOURCE, periodsOrIndicator),
+    if (typeof second === "string") {
+      return this.decorate(nameOrPeriods, second, (source) =>
+        new StandardDeviationRTIndicator(source, third as number)
+          .withPrecision(precision ?? "exact")
+          .withMeta(IndicatorMeta.PERIODS, third)
+          .withMeta(IndicatorMeta.SOURCE, second),
       );
     }
     return this.add(
       nameOrPeriods,
-      new StandardDeviationRTIndicator(periodsOrIndicator!).withMeta(IndicatorMeta.PERIODS, periodsOrIndicator),
+      new StandardDeviationRTIndicator(second!)
+        .withPrecision((third as VariancePrecision | undefined) ?? "exact")
+        .withMeta(IndicatorMeta.PERIODS, second),
     );
   }
 
-  /** Variance over `periods`, registered as `variance` + periods. */
-  variance(periods: number): this;
-  variance(name: string, periods: number): this;
+  /**
+   * Variance over `periods`, registered as `variance` + periods. `precision` says how the variance is
+   * worked out, `"exact"` (the default) or the O(1) `"fast"`; the default name does not tell them apart.
+   */
+  variance(periods: number, precision?: VariancePrecision): this;
+  variance(name: string, periods: number, precision?: VariancePrecision): this;
   /** Variance of another registered indicator. */
-  variance(name: string, indicator: string, periods: number): this;
-  variance(nameOrPeriods: string | number, periodsOrIndicator?: number | string, periods?: number): this {
+  variance(name: string, indicator: string, periods: number, precision?: VariancePrecision): this;
+  variance(
+    nameOrPeriods: string | number,
+    second?: number | string,
+    third?: number | VariancePrecision,
+    precision?: VariancePrecision,
+  ): this {
     if (typeof nameOrPeriods === "number") {
-      return this.variance(InstrumentGroupRTIndicator.PREFIX_VARIANCE + nameOrPeriods, nameOrPeriods);
+      return this.variance(
+        InstrumentGroupRTIndicator.PREFIX_VARIANCE + nameOrPeriods,
+        nameOrPeriods,
+        second as VariancePrecision | undefined,
+      );
     }
-    if (typeof periodsOrIndicator === "string") {
-      return this.decorate(nameOrPeriods, periodsOrIndicator, (source) =>
-        new VarianceRTIndicator(source, periods!)
-          .withMeta(IndicatorMeta.PERIODS, periods)
-          .withMeta(IndicatorMeta.SOURCE, periodsOrIndicator),
+    if (typeof second === "string") {
+      return this.decorate(nameOrPeriods, second, (source) =>
+        new VarianceRTIndicator(source, third as number)
+          .withPrecision(precision ?? "exact")
+          .withMeta(IndicatorMeta.PERIODS, third)
+          .withMeta(IndicatorMeta.SOURCE, second),
       );
     }
     return this.add(
       nameOrPeriods,
-      new VarianceRTIndicator(periodsOrIndicator!)
-        .withMeta(IndicatorMeta.PERIODS, periodsOrIndicator)
+      new VarianceRTIndicator(second!)
+        .withPrecision((third as VariancePrecision | undefined) ?? "exact")
+        .withMeta(IndicatorMeta.PERIODS, second)
         .withDisplayHint(DisplayHint.NUMBER),
     );
   }
@@ -528,9 +569,14 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
    */
   bollingerPercentB(): this;
   bollingerPercentB(periods: number): this;
-  bollingerPercentB(periods: number, k: number): this;
-  bollingerPercentB(name: string, periods: number, k: number): this;
-  bollingerPercentB(nameOrPeriods?: string | number, periodsOrK?: number, k?: number): this {
+  bollingerPercentB(periods: number, k: number, precision?: VariancePrecision): this;
+  bollingerPercentB(name: string, periods: number, k: number, precision?: VariancePrecision): this;
+  bollingerPercentB(
+    nameOrPeriods?: string | number,
+    periodsOrK?: number,
+    kOrPrecision?: number | VariancePrecision,
+    precision?: VariancePrecision,
+  ): this {
     if (nameOrPeriods === undefined) {
       return this.bollingerPercentB(20);
     }
@@ -540,13 +586,17 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
         InstrumentGroupRTIndicator.PREFIX_PERCENT_B + nameOrPeriods + "_" + kVal,
         nameOrPeriods,
         kVal,
+        kOrPrecision as VariancePrecision | undefined,
       );
     }
+    const k = kOrPrecision as number;
+    const bands = new BollingerBandsRTIndicator(periodsOrK!, k).withPrecision(precision ?? "exact");
     return this.add(
       nameOrPeriods,
-      new BollingerPercentBRTIndicator(new BollingerBandsRTIndicator(periodsOrK!, k!))
+      new BollingerPercentBRTIndicator(bands)
         .withMeta(IndicatorMeta.PERIODS, periodsOrK)
         .withMeta(IndicatorMeta.K, k)
+        .withMeta((meta) => meta.setFastPrecision(precision === "fast"))
         .withDisplayHint(DisplayHint.RATIO),
     );
   }
