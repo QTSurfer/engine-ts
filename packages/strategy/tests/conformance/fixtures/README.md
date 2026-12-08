@@ -2,8 +2,8 @@
 
 Hand-verified JSON fixtures that pin the canonical backtest simulation contract:
 fill math, fees, sizing, yield production and metric definitions. The
-conformance suite (`../backtest-conformance.test.ts`) loads these and asserts the
-engine reproduces every canonical number exactly.
+conformance suites (`../backtest-conformance.test.ts`, and `../run-conformance.test.ts` for the
+`run` tier) load these and assert the engine reproduces every canonical number.
 
 ## Tiers
 
@@ -11,6 +11,7 @@ engine reproduces every canonical number exactly.
 |------|-------|-----------|
 | `metrics` | a list of yield events (input/output/timestamp) | `YieldMetrics` — metric definitions |
 | `pipeline` | a scripted buy/sell signal sequence + config | fill math, fees, sizing, yield production |
+| `run` | interleaved bars of several instruments + scripted signals + config | a whole `BacktestRunner.runKlines`: fills, refused signals, fees, yields, final equity |
 
 Pipeline-tier fixtures script the *signals* (not indicator logic) so conformance
 is decoupled from indicator parity.
@@ -24,7 +25,10 @@ is decoupled from indicator parity.
   equity return there.
 - Queued limit, stop and trailing orders resolve against the tick's `last` price only, at the
   start of the next tick (no same-tick lookahead).
-- Timestamps are epoch millis; CAGR fixtures space first→last trade an exact
+- A `run` fixture is the output of the Java engine: its numbers are exact decimal strings, compared
+  with a relative tolerance of 1e-12, its bar timestamps are ISO close times, and a refused signal
+  compares on its time, instrument and side.
+- Timestamps are epoch millis in the other tiers; CAGR fixtures space first→last trade an exact
   fraction of 365.25 days so the expected value is closed-form.
 
 ## Fee legs
@@ -54,6 +58,8 @@ much*; the `feeLeg` says *in which asset*:
 | `pipeline-long-roundtrip-fees.json` | pipeline | symmetric 0.1% both-side fees (RECEIVED), all-in buy@100 → sell@110 → net yield 9.78011% |
 | `pipeline-asymmetric-fees.json` | pipeline | per-side fee routing — buy 0.1% (base), sell 0.2% (quote) → output 1096.7022 (a single shared rate would land 1097.8011) |
 | `pipeline-quote-fees.json` | pipeline | FeeLeg.QUOTE — fee in QUOTE both sides, buy fee reserved at sizing → round trip 1000 → 1097.802198, all fees in quote (2.097902), no base entry |
+| `run-two-instruments-all-in.json` | run | one position per instrument over one balance: an all-in entry leaves nothing for the other instrument, whose later sell has no position |
+| `run-two-instruments-lock-50.json` | run | overlapping positions of two instruments, each entry 50% of the funds with the realized profit |
 
 ## Sync rule
 
@@ -63,3 +69,6 @@ the prose (`description`, this table) may be adapted for the TS repo, but the
 `expected.canonical` values themselves must not. A numeric divergence between
 the two engines' conformance suites means a bug in whichever engine changed
 last, not a fixture to "fix" locally.
+
+The `run` files are outputs generated with a released Java engine from synthetic bars, and the
+files here are their copy of record: to change one, generate it again with that engine.

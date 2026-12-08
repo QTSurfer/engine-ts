@@ -31,10 +31,9 @@ export class SessionRecorder {
   // when a queued order resolves) lands on that signal's own marker
   private readonly markerOf = new WeakMap<MarketHintSignal, SessionMarker>();
   private readonly indicators: IndicatorRecorder | null;
-  // The fills of the position that is open: with one entry and one exit, those two; a position
-  // that scales in has several of each, and its trade is made of all of them
-  private entries: Fill[] = [];
-  private exits: Fill[] = [];
+  // The fills of each open position, by instrument: with one entry and one exit, those two; a
+  // position that scales in has several of each, and its trade is made of all of them
+  private readonly open = new Map<string, { entries: Fill[]; exits: Fill[] }>();
 
   constructor(options: RunOptions | undefined, findGroup: IndicatorGroupLookup) {
     this.indicators = IndicatorRecorder.create(options?.recordIndicators, findGroup);
@@ -42,10 +41,15 @@ export class SessionRecorder {
 
   fill(fill: Fill): void {
     this.fills.push(fill);
+    let position = this.open.get(fill.instrument);
+    if (position === undefined) {
+      position = { entries: [], exits: [] };
+      this.open.set(fill.instrument, position);
+    }
     if (fill.side === "buy") {
-      this.entries.push(fill);
+      position.entries.push(fill);
     } else {
-      this.exits.push(fill);
+      position.exits.push(fill);
     }
   }
 
@@ -55,9 +59,10 @@ export class SessionRecorder {
    * average price of its exits, at the time of the last; its base amount is what the exits sold.
    */
   yield(strategyYield: StrategyYield): void {
-    const { entries, exits } = this;
-    this.entries = [];
-    this.exits = [];
+    const position = this.open.get(strategyYield.instrument);
+    if (position === undefined) return;
+    this.open.delete(strategyYield.instrument);
+    const { entries, exits } = position;
     const first = entries[0];
     const last = exits[exits.length - 1];
     if (first === undefined || last === undefined) return;

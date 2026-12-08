@@ -56,7 +56,8 @@ export interface BacktestConfig {
    */
   slippageBps?: number;
   /**
-   * Percentage of available balance spent on a buy signal (0–100).
+   * Percentage of available balance spent on a buy signal (0–100). While any position is open it
+   * is a share of the run's funds, capped at what the open positions have not spent.
    * Defaults to 100 (all-in). Residual cash stays in balance.
    */
   buyPercent?: number;
