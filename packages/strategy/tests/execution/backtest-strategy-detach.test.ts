@@ -369,6 +369,57 @@ describe("a strategy that detaches everything it reads", () => {
     expect(requests[0]?.timestamp).toBe(T0);
   });
 
+  it("detaching the only instrument of the data from onAttach reads no data point", () => {
+    const strategy = new (class extends DetachingTickerStrategy {
+      override onAttach(context: StrategyContext): void {
+        super.onAttach(context);
+        this.detach(context.getInstrument(0));
+      }
+    })();
+
+    const result = BacktestRunner.run(strategy, btc(5), NO_FEES);
+
+    expect(result.totalTicks).toBe(0);
+    expect(strategy.calls).toEqual(["attach", `detach ${StrategyContext.REASON_STRATEGY}`]);
+  });
+
+  it("an instrument detached from onAttach is never read, and the others are", () => {
+    const strategy = new (class extends DetachingTickerStrategy {
+      override onAttach(context: StrategyContext): void {
+        super.onAttach(context);
+        this.detach(context.getInstrument(0));
+      }
+    })();
+
+    const result = BacktestRunner.run(strategy, btcAndEth(10), NO_FEES);
+
+    expect(strategy.seen(BTC)).toBe(0);
+    expect(strategy.seen(ETH)).toBe(10);
+    expect(result.totalTicks).toBe(10);
+    expect(strategy.calls.at(-1)).toBe(`detach ${StrategyContext.REASON_OWNER}`);
+  });
+
+  it("detaching the attachment from onAttach is about the first instrument of the data", () => {
+    const strategy = new DetachingTickerStrategy();
+    strategy.detachOnAttach = true;
+    const signals = watch(strategy);
+
+    BacktestRunner.run(strategy, btcAndEth(2).reverse(), NO_FEES);
+
+    expect(systemSignals(signals).map((signal) => signal.instrument)).toEqual([BTC]);
+    expect(strategy.calls).toEqual(["attach", `detach ${StrategyContext.REASON_STRATEGY}`]);
+  });
+
+  it("with no data and nothing held, detaching the attachment is about the exchange and the segment", () => {
+    const strategy = new DetachingTickerStrategy();
+    strategy.detachOnAttach = true;
+    const signals = watch(strategy);
+
+    BacktestRunner.run(strategy, [], NO_FEES);
+
+    expect(systemSignals(signals).map((signal) => signal.instrument)).toEqual(["backtest/spot"]);
+  });
+
   it("a detach on the last data point is the strategy's too", () => {
     const strategy = new DetachingTickerStrategy();
     strategy.detachBtcAt = 5;

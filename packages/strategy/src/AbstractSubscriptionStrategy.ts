@@ -157,11 +157,11 @@ export abstract class AbstractSubscriptionStrategy<T> extends AbstractStrategy {
    * - `detach(context)`, for use from `onAttach` and `onDetach`: the attachment the context
    *   describes. The signal names the attachment by its id, so a source that reads several
    *   instruments is still the one detached, and it is about the first instrument of the context.
-   *   A live attachment is made with an instrument, so the platform always passes at least one;
-   *   only a context built with none (a backtest of a strategy that finds its instruments in the
-   *   data) falls back to the exchange and the segment, as an instrument, because a signal has to
-   *   be about one. A backtest has one attachment, so detaching it ends the run at its next data
-   *   point.
+   *   A live attachment is made with an instrument, and a backtest lists those of its data, so
+   *   there is normally at least one; only a context with none (a backtest over no data of a
+   *   strategy that holds no instrument) falls back to the exchange and the segment, as an
+   *   instrument, because a signal has to be about one. A backtest has one attachment, so
+   *   detaching it ends the run at its next data point.
    */
   protected detach(target: string | StrategyContext): void {
     if (this.sourceDetaching) {

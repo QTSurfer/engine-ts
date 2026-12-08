@@ -286,6 +286,10 @@ describe("a ticker or bar backtest tells the strategy about its source", () => {
 
 // --- What the context says -------------------------------------------------------------------
 
+function symbols(context: StrategyContext): string[] {
+  return context.instrumentList().map((instrument) => instrument.symbol());
+}
+
 describe("the context a backtest hands over", () => {
   it("the ticker context describes the replay", () => {
     const strategy = new HookedTickerStrategy();
@@ -302,8 +306,8 @@ describe("the context a backtest hands over", () => {
     expect(attach.getTypeName()).toBe("ticker");
     expect(attach.isWarmingUp()).toBe(false);
     expect(attach.getReason()).toBe("");
-    // A strategy that finds its instruments in the data has none to report before the data.
-    expect(attach.getInstrumentCount()).toBe(0);
+    // The strategy holds none yet: the list is the data's.
+    expect(symbols(attach)).toEqual([BTC]);
 
     const detach = strategy.calls.detached[0] as StrategyContext;
     expect(detach.equals(attach.detached(StrategyContext.REASON_OWNER))).toBe(true);
@@ -346,10 +350,70 @@ describe("the context a backtest hands over", () => {
     const strategy = new HookedTickerStrategy();
 
     BacktestRunner.run(strategy, risingTickers(), NO_FEES);
+    BacktestRunner.run(strategy, [makeTicker(50, T0, ETH)], NO_FEES);
+
+    expect(symbols(strategy.calls.attached[0] as StrategyContext)).toEqual([BTC]);
+    expect(symbols(strategy.calls.attached[1] as StrategyContext)).toEqual([BTC, ETH]);
+  });
+
+  it("the instruments of the data are listed once each, sorted, on attach and on detach", () => {
+    const strategy = new HookedTickerStrategy();
+    const data = [ETH, BTC, ETH, BTC].map((instrument, i) => makeTicker(100, T0 + i * MINUTE, instrument));
+
+    BacktestRunner.run(strategy, data, NO_FEES);
+
+    expect(symbols(strategy.calls.attached[0] as StrategyContext)).toEqual([BTC, ETH]);
+    expect(symbols(strategy.calls.detached[0] as StrategyContext)).toEqual([BTC, ETH]);
+  });
+
+  it("a bar run lists the instrument of its bars", () => {
+    const strategy = new HookedKlineStrategy();
+
+    BacktestRunner.runKlines(strategy, risingBars(), NO_FEES);
+
+    expect(symbols(strategy.calls.attached[0] as StrategyContext)).toEqual([BTC]);
+    expect(symbols(strategy.calls.detached[0] as StrategyContext)).toEqual([BTC]);
+  });
+
+  it("the instruments held and those of the data are listed together", () => {
+    const strategy = new HookedTickerStrategy();
+    strategy.instruments.add(ETH);
+
     BacktestRunner.run(strategy, risingTickers(), NO_FEES);
 
-    expect((strategy.calls.attached[0] as StrategyContext).getInstrumentCount()).toBe(0);
-    expect((strategy.calls.attached[1] as StrategyContext).instrumentList().map((i) => i.symbol())).toEqual([BTC]);
+    expect(symbols(strategy.calls.attached[0] as StrategyContext)).toEqual([BTC, ETH]);
+  });
+
+  it("a run over no data lists only the instruments held", () => {
+    const strategy = new HookedTickerStrategy();
+    strategy.instruments.add(ETH);
+
+    BacktestRunner.run(strategy, [], NO_FEES);
+
+    expect(symbols(strategy.calls.attached[0] as StrategyContext)).toEqual([ETH]);
+  });
+
+  it("an instrument the strategy does not accept is listed: the list is what the source delivers", () => {
+    const strategy = new (class extends HookedTickerStrategy {
+      override acceptInstrument(): boolean {
+        return false;
+      }
+    })();
+
+    BacktestRunner.run(strategy, risingTickers(), NO_FEES);
+
+    expect(symbols(strategy.calls.attached[0] as StrategyContext)).toEqual([BTC]);
+  });
+
+  it("a data symbol that is no instrument is replayed but not listed, also on a second run", () => {
+    const strategy = new HookedTickerStrategy();
+    const data = [makeTicker(100, T0, "BTCUSDT"), makeTicker(100, T0, ETH)];
+
+    BacktestRunner.run(strategy, data, NO_FEES);
+    const result = BacktestRunner.run(strategy, data, NO_FEES);
+
+    expect(result.totalTicks).toBe(2);
+    expect(strategy.calls.attached.map(symbols)).toEqual([[ETH], [ETH]]);
   });
 });
 

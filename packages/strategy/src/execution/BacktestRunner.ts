@@ -96,7 +96,7 @@ export class BacktestRunner {
    * attachment, or every instrument of the data) the run ends there and `onDetach` says
    * {@link StrategyContext.REASON_STRATEGY}. See {@link StrategyDetaches}.
    */
-  private static replay<T>(
+  private static replay<T extends { readonly instrument: string }>(
     strategy: AbstractSubscriptionStrategy<T>,
     items: readonly T[],
     type: MarketDataSource,
@@ -139,14 +139,15 @@ export class BacktestRunner {
       }
     });
 
-    // Before onAttach, which may already ask to detach.
-    const detaches = new StrategyDetaches(items, asTicker);
+    // Before onAttach, which is told these instruments and may already ask to detach.
+    const dataInstruments = instrumentsOf(items);
+    const detaches = new StrategyDetaches(dataInstruments);
     const unsubDetach = strategy.onSignal((signal) => {
       if (signal instanceof SystemSignal) detaches.accept(signal);
     });
 
     try {
-      const attachment = attachmentContext(strategy, type);
+      const attachment = attachmentContext(strategy, type, dataInstruments);
       // Before the first data point the strategy has seen no time, and a signal emitted from
       // onAttach would carry zero. The first data point's own time is the earliest deterministic
       // one, so the clock is lent to the hook. It is given back afterwards: a strategy whose
@@ -239,12 +240,19 @@ const SEGMENT = "spot";
  * - `exchange`: `"backtest"`.
  * - `type`: what the run replays, `MarketDataSource.Ticker` or `MarketDataSource.KLine`, passed
  *   down by the entry point that knows it.
- * - `instruments`: those the strategy holds before it has seen any data, sorted by symbol so the
- *   order does not depend on insertion. For a strategy that discovers its instruments from the
- *   data this is empty, because the runner does not read ahead.
+ * - `instruments`: those of the data the run replays, as a live source lists the ones it delivers,
+ *   together with those the strategy holds before the run. Each once, sorted by symbol so the order
+ *   does not depend on the data or on insertion. The strategy's `acceptInstrument` is not asked. A
+ *   symbol that is no instrument (not in `BASE/QUOTE` form) is replayed but not listed.
  * - `warmingUp`: false. A backtest replays its own warm-up as ordinary data.
  */
-function attachmentContext(strategy: Strategy, type: MarketDataSource): StrategyContext {
+function attachmentContext(
+  strategy: Strategy,
+  type: MarketDataSource,
+  dataInstruments: ReadonlySet<string>,
+): StrategyContext {
+  // An earlier run leaves its data symbols among those the strategy holds, so both halves are checked
+  const symbols = [...new Set([...strategy.instruments, ...dataInstruments])].filter(isInstrumentSymbol);
   return StrategyContext.builder()
     .id(ATTACHMENT_ID)
     .venueType(VenueType.CEX)
@@ -252,12 +260,33 @@ function attachmentContext(strategy: Strategy, type: MarketDataSource): Strategy
     .segment(SEGMENT)
     .type(type)
     .instruments(
-      [...strategy.instruments]
+      symbols
         .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
         .map((symbol) => Instrument.parse(symbol)),
     )
     .warmingUp(false)
     .build();
+}
+
+/** The distinct instruments of the data. Consecutive points of one instrument cost a comparison each. */
+function instrumentsOf(data: readonly { readonly instrument: string }[]): ReadonlySet<string> {
+  const found = new Set<string>();
+  let previous: string | undefined;
+  for (const { instrument } of data) {
+    if (instrument === previous) continue;
+    found.add(instrument);
+    previous = instrument;
+  }
+  return found;
+}
+
+function isInstrumentSymbol(symbol: string): boolean {
+  try {
+    Instrument.parse(symbol);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -292,19 +321,13 @@ function detach<T>(
  *
  * A detach about an instrument stops that instrument; one that names the attachment of the run
  * stops everything, since a backtest has one. Once every instrument of the data is detached there
- * is nothing left to read either. The instruments of the data are found only then, with one pass
- * over it, so a run that never detaches pays nothing for it. Once everything is detached it stays
- * so.
+ * is nothing left to read either. Once everything is detached it stays so.
  */
-class StrategyDetaches<T> {
+class StrategyDetaches {
   private readonly instruments = new Set<string>();
-  private dataInstruments: Set<string> | undefined;
   private everything = false;
 
-  constructor(
-    private readonly data: readonly T[],
-    private readonly asTicker: (item: T) => Ticker,
-  ) {}
+  constructor(private readonly dataInstruments: ReadonlySet<string>) {}
 
   accept(signal: SystemSignal): void {
     if (signal.getEventTypeValue() !== SystemSignal.DETACH) return;
@@ -313,8 +336,7 @@ class StrategyDetaches<T> {
     } else if (!this.instruments.has(signal.instrument)) {
       this.instruments.add(signal.instrument);
       if (!this.everything) {
-        const inData = this.instrumentsOfData();
-        this.everything = [...inData].every((instrument) => this.instruments.has(instrument));
+        this.everything = [...this.dataInstruments].every((instrument) => this.instruments.has(instrument));
       }
     }
   }
@@ -327,13 +349,6 @@ class StrategyDetaches<T> {
   /** Whether the strategy has nothing left to read: the run ends at the next data point. */
   nothingLeft(): boolean {
     return this.everything;
-  }
-
-  private instrumentsOfData(): Set<string> {
-    if (this.dataInstruments === undefined) {
-      this.dataInstruments = new Set(this.data.map((item) => this.asTicker(item).instrument));
-    }
-    return this.dataInstruments;
   }
 }
 
