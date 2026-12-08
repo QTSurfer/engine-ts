@@ -37,9 +37,37 @@ interface TrailState {
   extreme: number;
 }
 
+/** The open position of one instrument. */
+interface OpenPosition {
+  /**
+   * What the position holds, as one aggregate of its entries: the sum of the base, counter and fee
+   * amounts, at their average price, less what the sells so far took off in proportion. With one
+   * entry and no partial sell it is that entry's own result.
+   */
+  enterResult: ExecutionResult;
+  /** Counter spent on every entry of the position, whatever has been sold since. */
+  totalInvested: number;
+  /** Net counter every sell of the position has brought in so far. */
+  totalExitProceeds: number;
+  /**
+   * Quote-denominated buy fee paid on the entries of the position — non-zero only under
+   * {@link FeeLeg.QUOTE}, where the buy fee comes out of cash and so is a realized
+   * cost folded into the output of the sell that closes the position. Like {@link totalInvested}
+   * it is the sum over every entry, whatever has been sold since.
+   */
+  enterQuoteBuyFee: number;
+}
+
 /**
- * Synchronous long backtest execution pipeline, one position at a time.
- * State machine: IDLE → buy signal → EXECUTING (holding position) → sell signal → emit yield → IDLE
+ * Synchronous long backtest execution pipeline: one position per instrument, over one balance.
+ * State machine of an instrument: IDLE → buy signal → EXECUTING (holding position) → sell signal →
+ * emit yield → IDLE
+ *
+ * A signal, a queued order and a stop act on their own instrument's position, and a queued order
+ * resolves only against the data points of its instrument. The funds are shared: an entry made
+ * while any position is open takes its share of the run's funds (the initial funding and what closed
+ * positions made), never more than the open positions have not spent, as the Java engine sizes the
+ * entries of a backtest. An all-in position therefore leaves nothing for another instrument.
  *
  * Default behavior: market orders fill at signal price; fees charged on BOTH sides
  * per the canonical contract, routed by `feeLeg`:
@@ -62,10 +90,11 @@ interface TrailState {
  *  - `fillPolicy`    → custom FillPolicy for market-order timing (defaults to ImmediateFill)
  *
  * By default a position has one entry and a sell closes the whole of it, as the Java engine's single
- * long pipeline does (`ExecutionMode.LONG`, a second buy while long is dropped as `already-long`).
+ * long pipeline does (`ExecutionMode.LONG`, a second buy of an instrument while long is dropped as
+ * `already-long`).
  * A strategy in `ExecutionMode.LONG_MULTI` (`setMultiEntryEnabled(true)`) scales in, as the Java
  * engine's multi-long pipeline does:
- *  - every buy while long adds an entry to the one position, sized from the run's funds (the
+ *  - every buy while long adds an entry to its instrument's position, sized from the run's funds (the
  *    initial funding and what closed positions made, as the Java engine sizes a backtest's
  *    entries) and never more than the entries of the open position have not spent:
  *    `buyPercent: 10` is 10% of the funds for each entry, and a share of 100 spends all that is
@@ -98,13 +127,13 @@ interface TrailState {
  *
  * A filled buy that carries `signal.getStopPrice()` auto-places a protective
  * `stop` sell at that price in the same queue; its size is whatever position the
- * pipeline holds when it fires. Closing the position by any route cancels the
+ * instrument holds when it fires. Closing the position by any route cancels the
  * queued `stop` orders for its instrument, so a stale stop never fires against a
  * later position; a partial sell leaves them in place to protect the remainder.
  *
- * Non-market orders resolve starting from the *next* `onTicker` call after
+ * Non-market orders resolve starting from the *next* `onTicker` call of their instrument after
  * emission — deliberately avoids same-tick look-ahead. Partial sells keep the
- * pipeline EXECUTING with a residual position until the base amount is fully
+ * instrument EXECUTING with a residual position until the base amount is fully
  * unwound.
  *
  * A signal the pipeline drops without a fill is reported to the callback's optional
@@ -127,26 +156,15 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
   private readonly feeLeg: FeeLeg;
 
   private balance: number;
-  private status = ExecutionStatus.IDLE;
-  /**
-   * What the open position holds, as one aggregate of its entries: the sum of the base, counter and
-   * fee amounts, at their average price, less what the sells so far took off in proportion. With
-   * one entry and no partial sell it is that entry's own result.
-   */
-  private enterResult: ExecutionResult | null = null;
-  /** Counter spent on every entry of the open position, whatever has been sold since. */
-  private totalInvested = 0;
-  /** Net counter every sell of the open position has brought in so far. */
-  private totalExitProceeds = 0;
+  /** The instruments that hold a position. */
+  private readonly positions = new Map<string, OpenPosition>();
   /** What the positions closed so far gained or lost: with the funding, the equity an entry is sized from. */
   private realizedPnl = 0;
   /**
-   * Quote-denominated buy fee paid on the entries of the open position — non-zero only under
-   * {@link FeeLeg.QUOTE}, where the buy fee comes out of cash and so is a realized
-   * cost folded into the output of the sell that closes the position. Like {@link totalInvested}
-   * it is the sum over every entry, whatever has been sold since.
+   * The latest data point of each instrument other than the current one's: kept when the replay
+   * moves on to another instrument, so a run over one instrument writes nothing.
    */
-  private enterQuoteBuyFee = 0;
+  private readonly earlierTickers = new Map<string, Ticker>();
   private currentTicker: Ticker | null = null;
   private pending: MarketHintSignal[] = [];
   private readonly trailState = new Map<MarketHintSignal, TrailState>();
@@ -201,18 +219,22 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
   }
 
   onTicker(ticker: Ticker): void {
+    const previous = this.currentTicker;
+    if (previous !== null && previous.instrument !== ticker.instrument) {
+      this.earlierTickers.set(previous.instrument, previous);
+    }
     this.currentTicker = ticker;
     if (this.pending.length === 0) return;
 
-    // Each deferred signal gets one resolve attempt against this tick; signals
-    // not ready stay in the queue in order for the next tick. The whole queue
+    // Each deferred signal of this instrument gets one resolve attempt against this tick; signals
+    // not ready, and those of other instruments, stay in the queue in order for the next tick. The whole queue
     // is resolved before any fill executes, so a sell that cancels queued stops
     // sees every stop that did not fire this tick, whatever its queue position.
     const queue = this.pending;
     this.pending = [];
     const fills: { signal: MarketHintSignal; resolution: Resolution }[] = [];
     for (const signal of queue) {
-      const resolution = this.resolvePending(signal, ticker);
+      const resolution = signal.instrument === ticker.instrument ? this.resolvePending(signal, ticker) : null;
       if (resolution == null) {
         this.pending.push(signal);
         continue;
@@ -225,8 +247,10 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     }
   }
 
-  getStatus(): ExecutionStatus {
-    return this.status;
+  /** The status of an instrument or, with none named, whether any instrument holds a position. */
+  getStatus(instrument?: string): ExecutionStatus {
+    const holds = instrument === undefined ? this.positions.size > 0 : this.positions.has(instrument);
+    return holds ? ExecutionStatus.EXECUTING : ExecutionStatus.IDLE;
   }
 
   getBalance(): number {
@@ -258,6 +282,22 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
    */
   private fillTimestamp(signal: MarketHintSignal): number {
     return this.currentTicker?.timestamp ?? signal.timestamp;
+  }
+
+  /** The latest data point of an instrument, or null when none was fed. */
+  private tickerOf(instrument: string): Ticker | null {
+    const current = this.currentTicker;
+    if (current === null || current.instrument === instrument) return current;
+    return this.earlierTickers.get(instrument) ?? null;
+  }
+
+  /** The cash the entries of the open positions have spent, whatever has been sold since. */
+  private lockedFunds(): number {
+    let locked = 0;
+    for (const position of this.positions.values()) {
+      locked += position.totalInvested + position.enterQuoteBuyFee;
+    }
+    return locked;
   }
 
   /** Base asset symbol from an "BASE/QUOTE" instrument (falls back to the whole string). */
@@ -311,8 +351,7 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     liquidity: Liquidity,
   ): void {
     // A position that is already open takes a further buy only as one more entry of it
-    const additional = this.status !== ExecutionStatus.IDLE;
-    if (additional && !this.scalesIn(signal)) {
+    if (this.positions.has(signal.instrument) && !this.scalesIn(signal)) {
       this.ignore(signal, "already-long");
       return;
     }
@@ -336,19 +375,20 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     const effectivePrice = this.slippageModel.adjust({
       side: "buy",
       signalPrice: basePrice,
-      ticker: this.currentTicker,
+      ticker: this.tickerOf(signal.instrument),
     });
 
     // The model returns the fee in QUOTE terms ("how much"). The pipeline then
     // routes it onto the leg `feeLeg` selects ("in which asset").
-    // A first entry takes its share of the cash. A further one takes its share of the funds the
-    // run has (the initial funding and what closed positions made, as the Java engine sizes every
-    // entry of a backtest), never more than what the open entries have not locked, so a share of
-    // 100 is all of it. The proceeds of a partial sell are no funds until the position closes.
+    // With no position open an entry takes its share of the cash. Otherwise, a further entry of a
+    // position or one of another instrument, it takes its share of the funds the run has (the
+    // initial funding and what closed positions made, as the Java engine sizes every entry of a
+    // backtest), never more than what the open entries have not locked, so a share of 100 is all
+    // of it. The proceeds of a partial sell are no funds until the position closes.
     let allInCash: number;
-    if (additional) {
+    if (this.positions.size > 0) {
       const funds = this.config.initialFunding + this.realizedPnl;
-      const left = funds - (this.totalInvested + this.enterQuoteBuyFee);
+      const left = funds - this.lockedFunds();
       // What is left of a float's rounding is not a position to open
       if (left <= funds * 1e-12) {
         this.ignore(signal, "no-funds");
@@ -427,8 +467,7 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
       this.addFee(feeAsset, baseFee);
     }
 
-    this.addEntry(entry, quoteBuyFee);
-    this.status = ExecutionStatus.EXECUTING;
+    this.addEntry(signal.instrument, entry, quoteBuyFee);
     this.callback.onFilledBuy(entry);
     this.callback.onFill?.({
       instrument: signal.instrument,
@@ -451,33 +490,41 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
   }
 
   /**
-   * Adds a filled entry to the open position. The first one is the position; a further one grows
-   * it, at the average price of everything bought.
+   * Adds a filled entry to the position of its instrument. The first one is the position; a further
+   * one grows it, at the average price of everything bought.
    */
-  private addEntry(entry: ExecutionResult, quoteBuyFee: number): void {
-    const held = this.enterResult;
-    if (held == null) {
-      this.enterResult = entry;
-    } else {
-      const base = held.baseAmount + entry.baseAmount;
-      const counter = held.counterAmount + entry.counterAmount;
-      this.enterResult = new ExecutionResult(counter / base, base, counter, held.feeAmount + entry.feeAmount);
+  private addEntry(instrument: string, entry: ExecutionResult, quoteBuyFee: number): void {
+    const position = this.positions.get(instrument);
+    if (position === undefined) {
+      this.positions.set(instrument, {
+        enterResult: entry,
+        totalInvested: entry.counterAmount,
+        totalExitProceeds: 0,
+        enterQuoteBuyFee: quoteBuyFee,
+      });
+      return;
     }
-    this.totalInvested += entry.counterAmount;
-    this.enterQuoteBuyFee += quoteBuyFee;
+    const held = position.enterResult;
+    const base = held.baseAmount + entry.baseAmount;
+    const counter = held.counterAmount + entry.counterAmount;
+    position.enterResult = new ExecutionResult(counter / base, base, counter, held.feeAmount + entry.feeAmount);
+    position.totalInvested += entry.counterAmount;
+    position.enterQuoteBuyFee += quoteBuyFee;
   }
 
   /**
    * Places the protective stop a filled entry asks for: a `stop` sell at the
    * entry's `stopPrice`, queued like any other pending order (first eligible on
    * the next tick). It carries no amount — the position it sells is whatever the
-   * pipeline holds when it fires.
+   * instrument holds when it fires.
    */
   private attachStopLoss(entry: MarketHintSignal): void {
     const stopPrice = entry.getStopPrice();
     if (stopPrice == null) return;
     // An entry that adds to the position re-places its stop for all of it: the old one goes
-    this.pending = this.pending.filter((p) => !this.attachedStops.has(p));
+    this.pending = this.pending.filter(
+      (p) => !this.attachedStops.has(p) || p.instrument !== entry.instrument,
+    );
     const stop = new SellSignal(entry.strategyName, entry.instrument, stopPrice)
       .setOrderKind(OrderKind.stop);
     stop.timestamp = entry.timestamp;
@@ -502,7 +549,8 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     basePrice: number,
     liquidity: Liquidity,
   ): void {
-    if (this.status !== ExecutionStatus.EXECUTING || !this.enterResult) {
+    const position = this.positions.get(signal.instrument);
+    if (position === undefined) {
       this.ignore(signal, "no-position");
       return;
     }
@@ -512,7 +560,7 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     const effectivePrice = this.slippageModel.adjust({
       side: "sell",
       signalPrice: basePrice,
-      ticker: this.currentTicker,
+      ticker: this.tickerOf(signal.instrument),
     });
 
     // A sell of a position that scales in sells its share of it; otherwise it closes it
@@ -527,8 +575,8 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     // taken from the received base) and the gross base under QUOTE.
     const positionBase =
       this.feeLeg === FeeLeg.QUOTE
-        ? this.enterResult.baseAmount
-        : this.enterResult.getNetBaseAmount();
+        ? position.enterResult.baseAmount
+        : position.enterResult.getNetBaseAmount();
     const baseToSell = closes ? positionBase : positionBase * sellFraction;
     const grossAmount = baseToSell * effectivePrice;
     // Sell fee is QUOTE-denominated on both legs.
@@ -564,14 +612,14 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
       orderKind: signal.orderKind,
     });
 
-    this.totalExitProceeds += netAmount;
+    position.totalExitProceeds += netAmount;
 
     if (!closes) {
       // The position stays open with what is left of it: the queued stops go on protecting it, and
       // the yield waits for the sell that closes it
-      const held = this.enterResult;
+      const held = position.enterResult;
       const remaining = 1 - sellFraction;
-      this.enterResult = new ExecutionResult(
+      position.enterResult = new ExecutionResult(
         held.price,
         held.baseAmount * remaining,
         held.counterAmount * remaining,
@@ -586,9 +634,9 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     // (it's a realized cost of this round trip). Under RECEIVED
     // the buy fee was paid in base and is already reflected in the smaller net
     // base sold, so there is no quote buy fee to subtract here.
-    const invested = this.totalInvested;
-    const buyFeeShare = this.enterQuoteBuyFee;
-    const output = this.totalExitProceeds - buyFeeShare;
+    const invested = position.totalInvested;
+    const buyFeeShare = position.enterQuoteBuyFee;
+    const output = position.totalExitProceeds - buyFeeShare;
     const strategyYield = new DefaultStrategyYield(
       signal.instrument,
       this.config.currency,
@@ -604,11 +652,7 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     this.balance += netAmount;
 
     this.realizedPnl += output - invested;
-    this.enterResult = null;
-    this.totalInvested = 0;
-    this.totalExitProceeds = 0;
-    this.enterQuoteBuyFee = 0;
-    this.status = ExecutionStatus.IDLE;
+    this.positions.delete(signal.instrument);
     this.cancelStops(signal.instrument);
   }
 }

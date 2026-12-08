@@ -1,0 +1,396 @@
+{
+  "name": "run-two-instruments-lock-50",
+  "tier": "run",
+  "description": "Each entry locks the smaller of 50 percent of equity (funding plus realised PnL) and the quote not locked by open entries, so the two positions overlap and the re-entry after a profitable exit is sized from the grown equity.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "USDT",
+      "amount": "10000"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "RECEIVED",
+    "percentAmountToLock": "50",
+    "slippage": null
+  },
+  "bars": [
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "BBB/USDT",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "20",
+      "high": "20.5",
+      "low": "19.5",
+      "close": "20",
+      "volume": "1000",
+      "quoteVolume": "20000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "100",
+      "high": "103",
+      "low": "99",
+      "close": "102",
+      "volume": "100",
+      "quoteVolume": "10200"
+    },
+    {
+      "instrument": "BBB/USDT",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "20",
+      "high": "20.5",
+      "low": "19.5",
+      "close": "20",
+      "volume": "1000",
+      "quoteVolume": "20000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "102",
+      "high": "105",
+      "low": "101",
+      "close": "104",
+      "volume": "100",
+      "quoteVolume": "10400"
+    },
+    {
+      "instrument": "BBB/USDT",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "20",
+      "high": "20.5",
+      "low": "19.5",
+      "close": "20",
+      "volume": "1000",
+      "quoteVolume": "20000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "104",
+      "high": "107",
+      "low": "103",
+      "close": "106",
+      "volume": "100",
+      "quoteVolume": "10600"
+    },
+    {
+      "instrument": "BBB/USDT",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "20",
+      "high": "21.5",
+      "low": "19.5",
+      "close": "21",
+      "volume": "1000",
+      "quoteVolume": "21000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "106",
+      "high": "109",
+      "low": "105",
+      "close": "108",
+      "volume": "100",
+      "quoteVolume": "10800"
+    },
+    {
+      "instrument": "BBB/USDT",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "21",
+      "high": "22.5",
+      "low": "20.5",
+      "close": "22",
+      "volume": "1000",
+      "quoteVolume": "22000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:06:00Z",
+      "openTime": "2026-01-01T00:05:00Z",
+      "open": "108",
+      "high": "109",
+      "low": "103",
+      "close": "104",
+      "volume": "100",
+      "quoteVolume": "10400"
+    },
+    {
+      "instrument": "BBB/USDT",
+      "timestamp": "2026-01-01T00:06:00Z",
+      "openTime": "2026-01-01T00:05:00Z",
+      "open": "22",
+      "high": "22.5",
+      "low": "21.5",
+      "close": "22",
+      "volume": "1000",
+      "quoteVolume": "22000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:07:00Z",
+      "openTime": "2026-01-01T00:06:00Z",
+      "open": "104",
+      "high": "105",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "BBB/USDT",
+      "timestamp": "2026-01-01T00:07:00Z",
+      "openTime": "2026-01-01T00:06:00Z",
+      "open": "22",
+      "high": "23.5",
+      "low": "21.5",
+      "close": "23",
+      "volume": "1000",
+      "quoteVolume": "23000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:08:00Z",
+      "openTime": "2026-01-01T00:07:00Z",
+      "open": "100",
+      "high": "107",
+      "low": "99",
+      "close": "106",
+      "volume": "100",
+      "quoteVolume": "10600"
+    },
+    {
+      "instrument": "BBB/USDT",
+      "timestamp": "2026-01-01T00:08:00Z",
+      "openTime": "2026-01-01T00:07:00Z",
+      "open": "23",
+      "high": "24.5",
+      "low": "22.5",
+      "close": "24",
+      "volume": "1000",
+      "quoteVolume": "24000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:09:00Z",
+      "openTime": "2026-01-01T00:08:00Z",
+      "open": "106",
+      "high": "113",
+      "low": "105",
+      "close": "112",
+      "volume": "100",
+      "quoteVolume": "11200"
+    },
+    {
+      "instrument": "BBB/USDT",
+      "timestamp": "2026-01-01T00:09:00Z",
+      "openTime": "2026-01-01T00:08:00Z",
+      "open": "24",
+      "high": "24.5",
+      "low": "23.5",
+      "close": "24",
+      "volume": "1000",
+      "quoteVolume": "24000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:10:00Z",
+      "openTime": "2026-01-01T00:09:00Z",
+      "open": "112",
+      "high": "113",
+      "low": "109",
+      "close": "110",
+      "volume": "100",
+      "quoteVolume": "11000"
+    },
+    {
+      "instrument": "BBB/USDT",
+      "timestamp": "2026-01-01T00:10:00Z",
+      "openTime": "2026-01-01T00:09:00Z",
+      "open": "24",
+      "high": "25.5",
+      "low": "23.5",
+      "close": "25",
+      "volume": "1000",
+      "quoteVolume": "25000"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 0,
+      "timestamp": "2026-01-01T00:01:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "price": "100",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 5,
+      "timestamp": "2026-01-01T00:03:00Z",
+      "instrument": "BBB/USDT",
+      "side": "buy",
+      "price": "20",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 8,
+      "timestamp": "2026-01-01T00:05:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "price": "108",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 12,
+      "timestamp": "2026-01-01T00:07:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "price": "100",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 15,
+      "timestamp": "2026-01-01T00:08:00Z",
+      "instrument": "BBB/USDT",
+      "side": "sell",
+      "price": "24",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 16,
+      "timestamp": "2026-01-01T00:09:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "price": "112",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:01:00Z",
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "100",
+          "base": "50",
+          "quote": "5000",
+          "fee": "0.05",
+          "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:03:00Z",
+          "instrument": "BBB/USDT",
+          "side": "buy",
+          "price": "20",
+          "base": "250",
+          "quote": "5000",
+          "fee": "0.25",
+          "feeAsset": "BBB"
+        },
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "108",
+          "base": "49.95",
+          "quote": "5394.6",
+          "fee": "5.3946",
+          "feeAsset": "USDT"
+        },
+        {
+          "timestamp": "2026-01-01T00:07:00Z",
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "100",
+          "base": "51.946027",
+          "quote": "5194.6027",
+          "fee": "0.051946027",
+          "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:08:00Z",
+          "instrument": "BBB/USDT",
+          "side": "sell",
+          "price": "24",
+          "base": "249.75",
+          "quote": "5994",
+          "fee": "5.994",
+          "feeAsset": "USDT"
+        },
+        {
+          "timestamp": "2026-01-01T00:09:00Z",
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "112",
+          "base": "51.894080973",
+          "quote": "5812.137068976",
+          "fee": "5.812137068976",
+          "feeAsset": "USDT"
+        }
+      ],
+      "refusals": [],
+      "feesByAsset": {
+        "AAA": "0.101946027",
+        "BBB": "0.25",
+        "USDT": "17.200737068976"
+      },
+      "yields": [
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "instrument": "AAA/USDT",
+          "currency": "USDT",
+          "input": "5000",
+          "output": "5389.2054",
+          "yield": "389.2054",
+          "yieldPercent": "7.78"
+        },
+        {
+          "timestamp": "2026-01-01T00:08:00Z",
+          "instrument": "BBB/USDT",
+          "currency": "USDT",
+          "input": "5000",
+          "output": "5988.006",
+          "yield": "988.006",
+          "yieldPercent": "19.76"
+        },
+        {
+          "timestamp": "2026-01-01T00:09:00Z",
+          "instrument": "AAA/USDT",
+          "currency": "USDT",
+          "input": "5194.6027",
+          "output": "5806.324931907024",
+          "yield": "611.722231907024",
+          "yieldPercent": "11.78"
+        }
+      ],
+      "finalEquity": "11988.933631907024"
+    }
+  }
+}
