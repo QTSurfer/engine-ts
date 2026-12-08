@@ -1,5 +1,16 @@
 # @qtsurfer/indicators
 
+## 0.21.0
+
+### Minor Changes
+
+- [#19](https://github.com/QTSurfer/engine-ts/pull/19) [`01c762f`](https://github.com/QTSurfer/engine-ts/commit/01c762f7b53a744c15f97e38d0828baa52207a2a) Thanks [@mrmx](https://github.com/mrmx)! - The group builders `stdDev`, `variance`, `bollinger` and `bollingerPercentB` take the variance precision as an optional last argument, and what is computed with `"fast"` carries `precision=fast` in its metadata (`IndicatorMeta.PRECISION`). `withPrecision` now throws a `RangeError` for a value other than `"exact"` or `"fast"`, which used to be taken as exact. Nothing changes for the exact default.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @qtsurfer/core@0.21.0
+
 ## 0.20.1
 
 ### Patch Changes
