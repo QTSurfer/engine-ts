@@ -1,0 +1,270 @@
+{
+  "name": "run-classic-maker-taker-slippage",
+  "tier": "run",
+  "description": "The classic emulator with maker and taker fees and slippage: a market order pays the taker rate, a resting limit order that fills pays the maker rate, and every fill, the limit one too, is moved 25 basis points against the trader. An entry is sized at the price it fills at, so it spends the quote it locked.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "USDT",
+      "amount": "10000"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "RECEIVED",
+    "percentAmountToLock": null,
+    "slippage": null,
+    "emulator": {
+      "kind": "classic",
+      "params": {
+        "feeModel": "makerTaker",
+        "makerRate": "0.0005",
+        "takerRate": "0.002",
+        "slippageBps": "25"
+      }
+    }
+  },
+  "bars": [
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "100",
+      "high": "106",
+      "low": "99",
+      "close": "105",
+      "volume": "100",
+      "quoteVolume": "10500"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "105",
+      "high": "111",
+      "low": "104",
+      "close": "110",
+      "volume": "100",
+      "quoteVolume": "11000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "110",
+      "high": "111",
+      "low": "104",
+      "close": "105",
+      "volume": "100",
+      "quoteVolume": "10500"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:06:00Z",
+      "openTime": "2026-01-01T00:05:00Z",
+      "open": "105",
+      "high": "106",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:07:00Z",
+      "openTime": "2026-01-01T00:06:00Z",
+      "open": "100",
+      "high": "106",
+      "low": "99",
+      "close": "105",
+      "volume": "100",
+      "quoteVolume": "10500"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:08:00Z",
+      "openTime": "2026-01-01T00:07:00Z",
+      "open": "105",
+      "high": "109",
+      "low": "104",
+      "close": "108",
+      "volume": "100",
+      "quoteVolume": "10800"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:09:00Z",
+      "openTime": "2026-01-01T00:08:00Z",
+      "open": "108",
+      "high": "114",
+      "low": "107",
+      "close": "113",
+      "volume": "100",
+      "quoteVolume": "11300"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:10:00Z",
+      "openTime": "2026-01-01T00:09:00Z",
+      "open": "113",
+      "high": "114",
+      "low": "112",
+      "close": "113",
+      "volume": "100",
+      "quoteVolume": "11300"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 1,
+      "timestamp": "2026-01-01T00:02:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "market",
+      "price": "100",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 3,
+      "timestamp": "2026-01-01T00:04:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "orderKind": "market",
+      "price": "110",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 5,
+      "timestamp": "2026-01-01T00:06:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "market",
+      "price": "100",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 6,
+      "timestamp": "2026-01-01T00:07:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "orderKind": "limit",
+      "price": "112",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:02:00Z",
+          "barIndex": 1,
+          "signalBarIndex": 1,
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "100.25",
+          "base": "99.75062344139650872817955112219451",
+          "quote": "9999.9999999999999999999999999999996275",
+          "fee": "0.19950124688279301745635910224438902",
+          "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:04:00Z",
+          "barIndex": 3,
+          "signalBarIndex": 3,
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "109.725",
+          "base": "99.55112219451371571072319201995012098",
+          "quote": "10923.2468827930174563591022443890270245305",
+          "fee": "21.846493765586034912718204488778054049061",
+          "feeAsset": "USDT"
+        },
+        {
+          "timestamp": "2026-01-01T00:06:00Z",
+          "barIndex": 5,
+          "signalBarIndex": 5,
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "100.25",
+          "base": "108.7421485189768720299251870324189",
+          "quote": "10901.400389027431420999999999999994725",
+          "fee": "0.2174842970379537440598503740648378",
+          "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:09:00Z",
+          "barIndex": 8,
+          "signalBarIndex": 6,
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "111.72",
+          "base": "108.5246642219389182858653366583540622",
+          "quote": "12124.375486875015950896875411471315828984",
+          "fee": "6.062187743437507975448437705735657914492",
+          "feeAsset": "USDT"
+        }
+      ],
+      "refusals": [],
+      "feesByAsset": {
+        "AAA": "0.41698554392074676151620947630922682",
+        "USDT": "27.908681509023542888166642194513711963553"
+      },
+      "yields": [
+        {
+          "timestamp": "2026-01-01T00:04:00Z",
+          "instrument": "AAA/USDT",
+          "currency": "USDT",
+          "input": "9999.9999999999999999999999999999996275",
+          "output": "10901.400389027431421446384039900248597981439",
+          "yield": "901.400389027431421446384039900248970481439",
+          "yieldPercent": "9.01"
+        },
+        {
+          "timestamp": "2026-01-01T00:08:00Z",
+          "instrument": "AAA/USDT",
+          "currency": "USDT",
+          "input": "10901.400389027431420999999999999994725",
+          "output": "12118.313299131578442475042933865325925588069",
+          "yield": "1216.912910104147021475042933865331200588069",
+          "yieldPercent": "11.16"
+        }
+      ],
+      "finalEquity": "12118.313299131578442921426973765580171069508",
+      "emulator": {
+        "kind": "classic",
+        "params": {
+          "feeModel": "makerTaker",
+          "makerRate": "0.0005",
+          "takerRate": "0.002",
+          "slippageBps": "25"
+        }
+      }
+    }
+  }
+}

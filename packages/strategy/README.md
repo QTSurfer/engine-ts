@@ -359,6 +359,27 @@ const policy: FillPolicy = {
 
 This is the same hook that the limit/stop order resolver uses — a limit order is simply a deferred signal that resolves when the tick's last price reaches its target.
 
+### Execution emulator
+
+A run can name its execution emulator as a plain value, a kind and its parameters, in `config.emulator`. It is checked before the first data point: an unknown kind or parameter, or a value out of range, throws an `EmulatorSpecError` that names it. The result carries the spec as resolved in `result.emulator`, with every default filled in, and passing it back repeats the run.
+
+```ts
+const result = BacktestRunner.run(strategy, tickers, {
+  initialFunding: 10_000,
+  feeRate: 0.001,
+  currency: "USDT",
+  emulator: { kind: "classic", params: { slippageBps: 5 } },
+});
+// result.emulator: { kind: "classic", params: { feeModel: "fixed", buyFeeRate: 0.001, sellFeeRate: 0.001, slippageBps: 5 } }
+```
+
+| `kind` | Parameters | What it does |
+|--------|------------|--------------|
+| `classic` | `feeModel` (`fixed`, default, or `makerTaker`); `buyFeeRate`, `sellFeeRate` (with `fixed`: the run's rates when left out); `makerRate`, `takerRate` (with `makerTaker`: both required); `slippageBps` (default 0) | The simulation of a run without a spec, with its fee and slippage as parameters |
+| `auto` | `venue` (`cex` or `dex`, required); `protocol` (`pumpCurve` or `pumpSwap`, with `dex`); the rest go on to the kind picked | `cex` is `classic`. `dex` asks for `amm`, which this package does not have yet |
+
+The models an emulator sets replace `feeModel`, `slippageModel` / `slippageBps` and `fillPolicy`; one it does not set keeps the run's. `classic` sets the fee and the slippage, so a `fillPolicy` of the run stays. `emulators.kinds()` and `emulators.parameters(kind)` list what can be asked for, for a form or an API.
+
 ### Limit and stop orders
 
 The pipeline executes `OrderKind.market` signals through the configured `FillPolicy` (immediate by default). Non-market orders are always queued and resolved against subsequent ticks' `last` price by their own built-in trigger logic — users don't need to opt in.

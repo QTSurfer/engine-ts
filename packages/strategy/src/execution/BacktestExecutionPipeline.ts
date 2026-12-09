@@ -5,6 +5,8 @@ import { SellSignal } from "$signal/SellSignal";
 import { DefaultStrategyYield } from "$yield/DefaultStrategyYield";
 import type { AbstractStrategy } from "../AbstractStrategy";
 import type { BacktestConfig } from "./BacktestConfig";
+import { emulators } from "./emulator";
+import type { EmulatorSpec } from "./emulator/EmulatorSpec";
 import type { ExecutionCallback } from "./ExecutionCallback";
 import { NOOP_CALLBACK } from "./ExecutionCallback";
 import { ExecutionMode } from "./ExecutionMode";
@@ -88,6 +90,7 @@ interface OpenPosition {
  *  - `feeModel`      → custom FeeModel (supersedes feeRate* shortcuts)
  *  - `slippageModel` → custom SlippageModel (supersedes slippageBps)
  *  - `fillPolicy`    → custom FillPolicy for market-order timing (defaults to ImmediateFill)
+ *  - `emulator`      → an {@link EmulatorSpec}, whose models replace the ones above that it sets
  *
  * By default a position has one entry and a sell closes the whole of it, as the Java engine's single
  * long pipeline does (`ExecutionMode.LONG`, a second buy of an instrument while long is dropped as
@@ -154,6 +157,7 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
   private readonly slippageModel: SlippageModel;
   private readonly fillPolicy: FillPolicy;
   private readonly feeLeg: FeeLeg;
+  private readonly emulatorSpec: EmulatorSpec | undefined;
 
   private balance: number;
   /** The instruments that hold a position. */
@@ -182,10 +186,20 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     this.config = config;
     this.balance = config.initialFunding;
     this.callback = callback ?? NOOP_CALLBACK;
-    this.feeModel = resolveFeeModel(config);
-    this.slippageModel = resolveSlippageModel(config);
-    this.fillPolicy = config.fillPolicy ?? new ImmediateFill();
     this.feeLeg = config.feeLeg ?? FeeLeg.RECEIVED;
+    // A spec that does not resolve throws here, before the run has seen any data
+    const emulator =
+      config.emulator == null
+        ? undefined
+        : emulators.resolve(config.emulator, {
+            buyFeeRate: config.feeRateBuy ?? config.feeRate,
+            sellFeeRate: config.feeRateSell ?? config.feeRate,
+            feeLeg: this.feeLeg,
+          });
+    this.emulatorSpec = emulator?.resolved;
+    this.feeModel = emulator?.feeModel ?? resolveFeeModel(config);
+    this.slippageModel = emulator?.slippageModel ?? resolveSlippageModel(config);
+    this.fillPolicy = emulator?.fillPolicy ?? config.fillPolicy ?? new ImmediateFill();
     if (this.feeLeg === FeeLeg.BASE) {
       throw new Error(
         "FeeLeg.BASE (fee always in base) is reserved and not implemented",
@@ -255,6 +269,11 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
 
   getBalance(): number {
     return this.balance;
+  }
+
+  /** The emulator spec of the run with every default filled in; undefined when the run has none. */
+  getEmulatorSpec(): EmulatorSpec | undefined {
+    return this.emulatorSpec;
   }
 
   /**

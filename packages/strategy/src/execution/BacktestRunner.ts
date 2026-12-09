@@ -10,6 +10,7 @@ import type { AbstractTickerStrategy } from "../AbstractTickerStrategy";
 import type { Strategy } from "../Strategy";
 import { StrategyContext } from "../StrategyContext";
 import type { BacktestConfig } from "./BacktestConfig";
+import type { EmulatorSpec } from "./emulator/EmulatorSpec";
 import { BacktestExecutionPipeline } from "./BacktestExecutionPipeline";
 import type { EquityPoint, RunOptions, SessionOutput } from "./SessionOutput";
 import { SessionRecorder } from "./SessionRecorder";
@@ -41,6 +42,11 @@ export interface BacktestResult {
    * series when the run asked for them with {@link RunOptions.recordIndicators}.
    */
   session: SessionOutput;
+  /**
+   * The emulator the run used, its spec as resolved: defaults filled in, and the kind `auto` picked.
+   * Passing it as `config.emulator` repeats the run. Absent when the run asked for none.
+   */
+  emulator?: EmulatorSpec;
 }
 
 /**
@@ -203,7 +209,9 @@ export class BacktestRunner {
       const anchor: EquityPoint | undefined =
         first === undefined ? undefined : { timestamp: first, equity: config.initialFunding };
 
+      const emulator = pipeline.getEmulatorSpec();
       return {
+        ...(emulator === undefined ? {} : { emulator }),
         yields,
         metrics: snapshot,
         finalEquity: config.initialFunding + metrics.getPnlTotal(),
