@@ -20,6 +20,8 @@ export type {
   EmulatorSpec,
 } from "./emulator";
 export type { BacktestResult } from "./BacktestRunner";
+export type { LeftOpen, LeftOpenInstrument, LeftOpenPosition, RestingOrder } from "./LeftOpen";
+export { NOTHING_LEFT_OPEN, describeLeftOpen, isEmptyLeftOpen } from "./LeftOpen";
 export type {
   EquityPoint,
   Fill,

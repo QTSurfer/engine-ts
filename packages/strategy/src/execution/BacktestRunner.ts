@@ -12,6 +12,7 @@ import { StrategyContext } from "../StrategyContext";
 import type { BacktestConfig } from "./BacktestConfig";
 import type { EmulatorSpec } from "./emulator/EmulatorSpec";
 import { BacktestExecutionPipeline } from "./BacktestExecutionPipeline";
+import type { LeftOpen } from "./LeftOpen";
 import type { EquityPoint, RunOptions, SessionOutput } from "./SessionOutput";
 import { SessionRecorder } from "./SessionRecorder";
 import { YieldMetrics, type YieldMetricsSnapshot } from "./YieldMetrics";
@@ -27,8 +28,9 @@ export interface BacktestResult {
   /** The cash at the end: near 0 when the run ends holding an all-in position. */
   finalBalance: number;
   /**
-   * Market data points replayed: tickers for `run`, bars for `runKlines`. The points of an
-   * instrument the strategy detached are not replayed, so they are not counted.
+   * Market data points the strategy was given: tickers for `run`, bars for `runKlines`. A point of
+   * an instrument the strategy detached is not given to it, so it is not counted, even when the
+   * simulated venue is still shown it for as long as an order rests on that instrument.
    */
   totalTicks: number;
   /**
@@ -47,6 +49,15 @@ export interface BacktestResult {
    * Passing it as `config.emulator` repeats the run. Absent when the run asked for none.
    */
   emulator?: EmulatorSpec;
+  /**
+   * What the run left behind: the positions still held and the orders still resting at the
+   * simulated venue when it ended, whether the data ran out or the strategy detached everything it
+   * read and nothing was left to resolve. No fill is made up for them and no trade is counted: a run
+   * whose exit never filled shows a position here and no yield, instead of looking like a run that
+   * chose not to trade. Read after `onDetach` has run, so an exit that hook places is part of it.
+   * Empty for a run that ended flat with nothing resting.
+   */
+  leftOpen: LeftOpen;
 }
 
 /**
@@ -97,10 +108,16 @@ export class BacktestRunner {
    * {@link attachmentContext}.
    *
    * A strategy that calls `detach(...)` is detached as a live run detaches a source: from the
-   * next data point the instrument is read by nobody, neither the strategy nor the simulated
-   * venue, and is not counted in `totalTicks`. When it has nothing left to read (it detached the
-   * attachment, or every instrument of the data) the run ends there and `onDetach` says
+   * next data point the strategy is given no more of that instrument, and it is not counted in
+   * `totalTicks`. What the strategy already left at the simulated venue is not taken back: the
+   * pipeline is still shown the instrument's data points while an order rests on it or a stop is
+   * armed for it, and once nothing is pending for it nobody is shown it. When the strategy has
+   * nothing left to read (it detached the attachment, or every instrument of the data) the run ends
+   * as soon as nothing is pending on any instrument, and `onDetach` says
    * {@link StrategyContext.REASON_STRATEGY}. See {@link StrategyDetaches}.
+   *
+   * No fill is made up for what is still open when the run ends: an order that rests stays resting
+   * and a position stays open, and `leftOpen` says which. It is read after `onDetach` has run.
    */
   private static replay<T extends { readonly instrument: string }>(
     strategy: AbstractSubscriptionStrategy<T>,
@@ -178,12 +195,24 @@ export class BacktestRunner {
       let replayed = false;
       try {
         for (const item of items) {
-          // The strategy detached everything it read: the run ends here, as the data would.
-          if (detaches.nothingLeft()) break;
+          // The strategy detached everything it read, and nothing it left at the venue is still to
+          // resolve: the run ends here, as the data would.
+          if (detaches.nothingLeft() && !pipeline.hasPending()) break;
           const ticker = asTicker(item);
-          // A detached instrument is read by nobody: not the strategy, not the simulated venue, so
-          // its pending orders and stops stay as they are, as in a live run that detached it.
-          if (detaches.isDetached(ticker.instrument)) continue;
+          if (detaches.isDetached(ticker.instrument)) {
+            // The strategy reads this instrument no more, but what it left at the venue for it, an
+            // order that rests there or a stop the pipeline watches, is not taken back by a detach:
+            // a swap that was already sent lands whether or not anything still listens. So the
+            // point is shown to the pipeline, and only to it: the strategy is not given it and it
+            // is not counted. Once nothing is pending for the instrument it is shown to nobody.
+            if (pipeline.hasPending(ticker.instrument)) {
+              pipeline.onTicker(ticker);
+              // After the point is shown, as `update` moves it for a point the strategy is given:
+              // a trade made in the tail is stamped as it is without the detach
+              strategy.lastEventTimestamp = ticker.timestamp;
+            }
+            continue;
+          }
           pipeline.onTicker(ticker);
           feedStrategy(item);
           recorder.point(ticker.instrument, ticker.timestamp);
@@ -210,6 +239,8 @@ export class BacktestRunner {
         first === undefined ? undefined : { timestamp: first, equity: config.initialFunding };
 
       const emulator = pipeline.getEmulatorSpec();
+      // After onDetach, which may itself leave a position or an order
+      const leftOpen = pipeline.leftOpen();
       return {
         ...(emulator === undefined ? {} : { emulator }),
         yields,
@@ -219,6 +250,7 @@ export class BacktestRunner {
         totalTicks: processed,
         feesByAsset: pipeline.getFeesByAsset(),
         session: recorder.finish(anchor, snapshot.equityPoints),
+        leftOpen,
       };
     } finally {
       // Cleanup
@@ -328,8 +360,10 @@ function detach<T>(
  * detach at the next event of its stream.
  *
  * A detach about an instrument stops that instrument; one that names the attachment of the run
- * stops everything, since a backtest has one. Once every instrument of the data is detached there
- * is nothing left to read either. Once everything is detached it stays so.
+ * stops everything, since a backtest has one. Once every instrument of the data is detached the
+ * strategy has nothing left to read either. Once everything is detached it stays so.
+ *
+ * A detach ends what the strategy reads, and nothing else: see `BacktestRunner.replay`.
  */
 class StrategyDetaches {
   private readonly instruments = new Set<string>();
@@ -349,12 +383,12 @@ class StrategyDetaches {
     }
   }
 
-  /** Whether the data points of `instrument` are no longer read. */
+  /** Whether the data points of `instrument` are no longer given to the strategy. */
   isDetached(instrument: string): boolean {
     return this.everything || (this.instruments.size > 0 && this.instruments.has(instrument));
   }
 
-  /** Whether the strategy has nothing left to read: the run ends at the next data point. */
+  /** Whether the strategy has nothing left to read: the run ends once nothing is pending. */
   nothingLeft(): boolean {
     return this.everything;
   }

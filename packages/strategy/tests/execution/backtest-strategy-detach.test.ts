@@ -12,10 +12,11 @@ import { makeTicker } from "../helpers/tickers";
 
 /**
  * A strategy that calls `detach()` in a backtest is detached from that instrument, as a live run
- * detaches a source: from the next data point the run reads nothing more of it, so neither the
- * strategy nor the simulated venue see it again. When the strategy has nothing left to read (it
- * detached the attachment, or the last instrument of the data) the run ends there, and `onDetach`
- * is called once, with the strategy's reason.
+ * detaches a source: from the next data point the strategy is given no more of it. The simulated
+ * venue still is, while something is pending for the instrument (see detach-pending.test.ts). When
+ * the strategy has nothing left to read (it detached the attachment, or the last instrument of the
+ * data) and nothing is pending, the run ends there, and `onDetach` is called once, with the
+ * strategy's reason.
  */
 
 const BTC = "BTC/USDT";
@@ -229,20 +230,23 @@ describe("a strategy that detaches one instrument of several", () => {
     expect(strategy.detaches()).toHaveLength(1);
   });
 
-  it("the simulated venue no longer sees the detached instrument", () => {
+  it("a stop armed before the detach still fills on a later point of the detached instrument", () => {
     const keeps = new DetachingTickerStrategy();
     keeps.buyBtcWithStop = true;
     const detaches = new DetachingTickerStrategy();
     detaches.buyBtcWithStop = true;
-    // At 95, with the position open and its stop armed; the 89 that would fire it is not read.
+    // At 95, with the position open and its stop armed; the strategy is not given the 89 that fires it.
     detaches.detachBtcAt = 2;
 
     const kept = BacktestRunner.run(keeps, btcFallingThroughTheStop(), NO_FEES);
     const detached = BacktestRunner.run(detaches, btcFallingThroughTheStop(), NO_FEES);
 
     expect(kept.yields).toHaveLength(1); // the stop at 90 fills at the 89 of BTC
-    expect(detached.yields).toHaveLength(0); // BTC is not read after the detach
-    expect(detached.totalTicks).toBe(5);
+    // The venue is shown the 89, so the stop fills: the same trade as without the detach
+    expect(detached.yields).toHaveLength(1);
+    expect(detached.yields[0]?.input).toBe(kept.yields[0]?.input);
+    expect(detached.yields[0]?.output).toBe(kept.yields[0]?.output);
+    expect(detached.totalTicks).toBe(5); // the strategy was not given it, so it is not counted
   });
 
   it("a window listener detaches the instrument of its window", () => {

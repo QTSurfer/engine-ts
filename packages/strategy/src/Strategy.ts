@@ -61,7 +61,9 @@ export interface Strategy {
    *
    * It runs synchronously, in order with `update`. Like `update`, it may emit signals, for example
    * to close a position, and they are handled the same way. In a backtest a signal emitted here
-   * carries the time of the last event that was replayed.
+   * carries the time of the last event that was replayed, and what the run leaves open is read
+   * after it: an exit placed here is a trade when the venue fills it at once, and is listed in
+   * `BacktestResult.leftOpen` when it rests.
    *
    * Optional, as the default method of the Java interface is: a strategy that implements `Strategy`
    * directly need not declare it. The default, in `AbstractStrategy`, does nothing.

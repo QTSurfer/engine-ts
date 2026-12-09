@@ -149,9 +149,11 @@ export abstract class AbstractSubscriptionStrategy<T> extends AbstractStrategy {
   /**
    * Asks the platform to detach a source, with a system signal whose action is `DETACH`. The
    * platform applies it at the next event of its stream, so the strategy goes on receiving events
-   * of that source until then. A backtest stops reading the instrument from its next data point,
-   * for the strategy and the simulated venue alike, and ends when the strategy has detached every
-   * instrument of its data.
+   * of that source until then. A backtest stops giving the strategy the instrument from its next
+   * data point. What the strategy already left at the simulated venue is not taken back: an order
+   * that rests there and a stop an entry attached still land, so the venue is shown the
+   * instrument's data points for as long as something is pending for it. The backtest ends when the
+   * strategy has detached every instrument of its data and nothing is pending.
    *
    * - `detach(instrument)`: the source that reads this instrument.
    * - `detach(context)`, for use from `onAttach` and `onDetach`: the attachment the context
@@ -161,7 +163,8 @@ export abstract class AbstractSubscriptionStrategy<T> extends AbstractStrategy {
    *   there is normally at least one; only a context with none (a backtest over no data of a
    *   strategy that holds no instrument) falls back to the exchange and the segment, as an
    *   instrument, because a signal has to be about one. A backtest has one attachment, so
-   *   detaching it ends the run at its next data point.
+   *   detaching it ends the run, at its next data point or, with something still pending at the
+   *   simulated venue, once that has resolved.
    */
   protected detach(target: string | StrategyContext): void {
     if (this.sourceDetaching) {
