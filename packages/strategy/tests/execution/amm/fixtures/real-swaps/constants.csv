@@ -1,0 +1,12 @@
+name,value
+curveInitialVirtualTokenRaw,1073000000000000
+curveInitialVirtualQuoteLamports,30000000000
+curveInitialRealTokenRaw,793100000000000
+tokenTotalSupplyRaw,1000000000000000
+curveFeeProtocolBps,95
+curveFeeCreatorBps,30
+curveVirtualQuoteAtCompletionLamports,115005359056
+handoverBaseRaw,206900000000000
+handoverEffectiveQuoteLamports,84990359055
+handoverKRaw,17584505288479500000000000
+networkFeeMedianPoolLamports,5000
