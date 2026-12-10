@@ -294,8 +294,8 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
 
   /**
    * What the run holds now: the positions still open and the orders still queued, per instrument in
-   * symbol order. The stops an entry attached are not listed as orders, but the position they
-   * protect is. Empty when the run is flat with nothing queued.
+   * symbol order. The stop an entry attached rests at the venue like any other and is listed with
+   * them. Empty when the run is flat with nothing queued.
    */
   leftOpen(): LeftOpen {
     const found = new Map<string, { position?: LeftOpenInstrument["position"]; orders: RestingOrder[] }>();
@@ -316,7 +316,6 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
       };
     }
     for (const signal of this.pending) {
-      if (this.attachedStops.has(signal)) continue;
       entryOf(signal.instrument).orders.push(this.restingOrder(signal));
     }
     if (found.size === 0) return NOTHING_LEFT_OPEN;
