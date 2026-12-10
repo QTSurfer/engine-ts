@@ -14,6 +14,8 @@ import type { ExecutionPipeline } from "./ExecutionPipeline";
 import { ExecutionResult } from "./ExecutionResult";
 import { ExecutionStatus } from "./ExecutionStatus";
 import { FeeLeg } from "./FeeLeg";
+import type { LeftOpen, LeftOpenInstrument, RestingOrder } from "./LeftOpen";
+import { NOTHING_LEFT_OPEN } from "./LeftOpen";
 import type { IgnoredReason } from "./SessionOutput";
 import type { FeeModel } from "./simulation/FeeModel";
 import { FixedFeeModel } from "./simulation/FeeModel";
@@ -58,6 +60,8 @@ interface OpenPosition {
    * it is the sum over every entry, whatever has been sold since.
    */
   enterQuoteBuyFee: number;
+  /** How many entries built the position. */
+  entries: number;
 }
 
 /**
@@ -274,6 +278,90 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
   /** The emulator spec of the run with every default filled in; undefined when the run has none. */
   getEmulatorSpec(): EmulatorSpec | undefined {
     return this.emulatorSpec;
+  }
+
+  /**
+   * Whether an order is queued, for the instrument or, with none named, for any: a limit, a stop, a
+   * trailing stop, a market order the fill policy lands on a later data point, or the protective
+   * stop an entry attached. An open position on its own is not pending: nothing can resolve it, so
+   * showing the pipeline more of its instrument would change nothing.
+   */
+  hasPending(instrument?: string): boolean {
+    return instrument === undefined
+      ? this.pending.length > 0
+      : this.pending.some((signal) => signal.instrument === instrument);
+  }
+
+  /**
+   * What the run holds now: the positions still open and the orders still queued, per instrument in
+   * symbol order. The stops an entry attached are not listed as orders, but the position they
+   * protect is. Empty when the run is flat with nothing queued.
+   */
+  leftOpen(): LeftOpen {
+    const found = new Map<string, { position?: LeftOpenInstrument["position"]; orders: RestingOrder[] }>();
+    const entryOf = (instrument: string) => {
+      let entry = found.get(instrument);
+      if (entry === undefined) {
+        entry = { orders: [] };
+        found.set(instrument, entry);
+      }
+      return entry;
+    };
+    for (const [instrument, position] of this.positions) {
+      entryOf(instrument).position = {
+        side: MarketHintKind.buy,
+        amount: this.heldBase(position),
+        averageEntryPrice: position.enterResult.price,
+        entries: position.entries,
+      };
+    }
+    for (const signal of this.pending) {
+      if (this.attachedStops.has(signal)) continue;
+      entryOf(signal.instrument).orders.push(this.restingOrder(signal));
+    }
+    if (found.size === 0) return NOTHING_LEFT_OPEN;
+    return {
+      instruments: [...found.keys()]
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+        .map((instrument) => {
+          const entry = found.get(instrument)!;
+          return {
+            instrument,
+            ...(entry.position === undefined ? {} : { position: entry.position }),
+            restingOrders: entry.orders,
+          };
+        }),
+    };
+  }
+
+  private restingOrder(signal: MarketHintSignal): RestingOrder {
+    const position = this.positions.get(signal.instrument);
+    const sells = signal.kind === MarketHintKind.sell;
+    // A sell trades what the position holds; a buy is sized when it fills
+    const amount =
+      sells && position !== undefined
+        ? this.heldBase(position) * (this.scalesIn(signal) ? clampPercent(signal.getSellPercent()) / 100 : 1)
+        : undefined;
+    const trailing = signal.orderKind === OrderKind.stopTrailing;
+    const trailPercent = trailing ? signal.getTrailPercent() : undefined;
+    const trailDistance = trailing && trailPercent === undefined ? signal.getTrailDistance() : undefined;
+    const level = signal.orderKind === OrderKind.limit || signal.orderKind === OrderKind.stop;
+    return {
+      side: signal.kind,
+      kind: signal.orderKind,
+      ...(amount === undefined ? {} : { amount }),
+      ...(level ? { price: signal.price } : {}),
+      ...(trailPercent === undefined ? {} : { trailPercent }),
+      ...(trailDistance === undefined ? {} : { trailDistance }),
+    };
+  }
+
+  /**
+   * The base a position holds: the entry's NET base under RECEIVED (the buy fee was taken from the
+   * received base) and the gross base under QUOTE.
+   */
+  private heldBase(position: OpenPosition): number {
+    return this.feeLeg === FeeLeg.QUOTE ? position.enterResult.baseAmount : position.enterResult.getNetBaseAmount();
   }
 
   /**
@@ -520,6 +608,7 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
         totalInvested: entry.counterAmount,
         totalExitProceeds: 0,
         enterQuoteBuyFee: quoteBuyFee,
+        entries: 1,
       });
       return;
     }
@@ -529,6 +618,7 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     position.enterResult = new ExecutionResult(counter / base, base, counter, held.feeAmount + entry.feeAmount);
     position.totalInvested += entry.counterAmount;
     position.enterQuoteBuyFee += quoteBuyFee;
+    position.entries++;
   }
 
   /**
@@ -590,12 +680,7 @@ export class BacktestExecutionPipeline implements ExecutionPipeline {
     }
     const closes = sellFraction >= 1;
 
-    // The position holds the entry's NET base under RECEIVED (the buy fee was
-    // taken from the received base) and the gross base under QUOTE.
-    const positionBase =
-      this.feeLeg === FeeLeg.QUOTE
-        ? position.enterResult.baseAmount
-        : position.enterResult.getNetBaseAmount();
+    const positionBase = this.heldBase(position);
     const baseToSell = closes ? positionBase : positionBase * sellFraction;
     const grossAmount = baseToSell * effectivePrice;
     // Sell fee is QUOTE-denominated on both legs.
