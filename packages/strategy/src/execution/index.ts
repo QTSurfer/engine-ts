@@ -10,6 +10,15 @@ export { BacktestExecutionPipeline } from "./BacktestExecutionPipeline";
 export { YieldMetrics } from "./YieldMetrics";
 export type { YieldMetricsSnapshot } from "./YieldMetrics";
 export { BacktestRunner } from "./BacktestRunner";
+export { emulators, EmulatorRegistry, EmulatorSpecError } from "./emulator";
+export type {
+  Emulator,
+  EmulatorContext,
+  EmulatorFactory,
+  EmulatorParameter,
+  EmulatorParameterType,
+  EmulatorSpec,
+} from "./emulator";
 export type { BacktestResult } from "./BacktestRunner";
 export type {
   EquityPoint,

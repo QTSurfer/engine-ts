@@ -4,16 +4,23 @@ import type { Kline } from "@qtsurfer/core";
 import type { InstrumentGroupRTIndicator } from "@qtsurfer/indicators";
 import { AbstractKlineStrategy } from "../../src/AbstractKlineStrategy";
 import { BuySignal } from "../../src/event/signal/BuySignal";
+import { OrderKind } from "../../src/event/signal/MarketHintSignal";
 import { SellSignal } from "../../src/event/signal/SellSignal";
 import type { BacktestConfig } from "../../src/execution/BacktestConfig";
 import { BacktestRunner } from "../../src/execution/BacktestRunner";
+import type { EmulatorSpec } from "../../src/execution/emulator/EmulatorSpec";
 
 /**
  * Whole runs of the Java engine: bars and scripted signals in, and the fills, refused signals,
  * fees, yields and final equity it produced. See fixtures/README.md.
  */
 
-const FIXTURES = ["run-two-instruments-all-in", "run-two-instruments-lock-50", "run-two-instruments-lock-60"];
+const FIXTURES = [
+  "run-two-instruments-all-in",
+  "run-two-instruments-lock-50",
+  "run-two-instruments-lock-60",
+  "run-classic-maker-taker-slippage",
+];
 
 /** The Java numbers are exact decimals; this engine computes in floating point. */
 const RELATIVE_TOLERANCE = 1e-12;
@@ -31,7 +38,8 @@ class ScriptedKlineStrategy extends AbstractKlineStrategy {
     super.update(kline);
     for (const signal of this.signals.filter((s) => s.barIndex === this.bar)) {
       const Signal = signal.side === "buy" ? BuySignal : SellSignal;
-      this.emitSignal(new Signal(this.strategyName, signal.instrument, Number(signal.price)));
+      const order = new Signal(this.strategyName, signal.instrument, Number(signal.price));
+      this.emitSignal(order.setOrderKind(signal.orderKind ?? OrderKind.market));
     }
     this.bar++;
   }
@@ -51,6 +59,15 @@ function toKline(bar: any): Kline {
   };
 }
 
+/** A spec as a fixture writes it, with its numbers as decimal strings. */
+function toSpec(spec: any): EmulatorSpec {
+  const params = Object.entries<string>(spec.params).map(([name, value]) => [
+    name,
+    Number.isNaN(Number(value)) ? value : Number(value),
+  ]);
+  return { kind: spec.kind, params: Object.fromEntries(params) };
+}
+
 function toConfig(config: any): BacktestConfig {
   const out: BacktestConfig = {
     initialFunding: Number(config.funding.amount),
@@ -59,6 +76,7 @@ function toConfig(config: any): BacktestConfig {
     feeRateSell: Number(config.fees.sellRate),
   };
   if (config.percentAmountToLock !== null) out.buyPercent = Number(config.percentAmountToLock);
+  if (config.emulator !== undefined) out.emulator = toSpec(config.emulator);
   return out;
 }
 
@@ -109,5 +127,6 @@ describe("conformance with whole runs of the Java engine", () => {
       expectAmount(result.yields[i]?.output, y.output, `yield ${i} output`);
     });
     expectAmount(result.finalEquity, expected.finalEquity, "final equity");
+    expect(result.emulator).toEqual(expected.emulator && toSpec(expected.emulator));
   });
 });

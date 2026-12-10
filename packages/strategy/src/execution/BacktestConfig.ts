@@ -1,3 +1,4 @@
+import type { EmulatorSpec } from "./emulator/EmulatorSpec";
 import { FeeLeg } from "./FeeLeg";
 import type { FeeModel } from "./simulation/FeeModel";
 import type { FillPolicy } from "./simulation/FillPolicy";
@@ -80,4 +81,11 @@ export interface BacktestConfig {
    * of bar-close strategies.
    */
   fillPolicy?: FillPolicy;
+  /**
+   * The execution emulator of the run: a kind and its parameters, checked before the first data
+   * point (see `emulators`). The models it sets replace `feeModel`, `slippageModel` / `slippageBps`
+   * and `fillPolicy`; one it does not set keeps the run's. `classic` sets the fee and the slippage,
+   * so a fill policy of the run stays. The result carries the spec as resolved.
+   */
+  emulator?: EmulatorSpec;
 }
