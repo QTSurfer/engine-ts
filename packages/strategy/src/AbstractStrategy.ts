@@ -1,8 +1,9 @@
-import type { Asset } from "@qtsurfer/core";
+import type { Asset, Notice } from "@qtsurfer/core";
 import { EngineVersion } from "./EngineVersion";
 import type { Strategy } from "./Strategy";
 import type { StrategyContext } from "./StrategyContext";
 import { StrategyCurrencyFilter } from "./StrategyCurrencyFilter";
+import type { StrategyNotice } from "./StrategyNotice";
 import type { StrategyPropertyDef, StrategyPropertyInit } from "./StrategyPropertyDef";
 import { StrategyPropertyManager, type PropertyAccessors } from "./StrategyPropertyManager";
 import { StrategyStats } from "./StrategyStats";
@@ -38,6 +39,8 @@ export abstract class AbstractStrategy implements Strategy {
   private readonly propertyManager = new StrategyPropertyManager(this);
   private readonly signalListeners: SignalListener[] = [];
   private readonly yieldListeners: YieldListener[] = [];
+  /** By code, in the order first raised. */
+  private readonly strategyNotices = new Map<string, StrategyNotice>();
 
   protected constructor(name?: string) {
     this.name = name ?? this.constructor.name;
@@ -217,6 +220,29 @@ export abstract class AbstractStrategy implements Strategy {
    */
   onDetach(context: StrategyContext): void {
     requireContext(context);
+  }
+
+  /**
+   * This strategy's notices, in the order they were first raised. A subscription strategy adds those
+   * of its indicator groups.
+   */
+  getNotices(): Notice[] {
+    return [...this.strategyNotices.values()];
+  }
+
+  /**
+   * Records a notice about this strategy. The first one of each code is kept: the same condition
+   * seen again is the same problem.
+   */
+  protected raiseNotice(notice: StrategyNotice): void {
+    if (!this.strategyNotices.has(notice.code)) {
+      this.strategyNotices.set(notice.code, notice);
+    }
+  }
+
+  /** The same as {@link raiseNotice}, for whoever runs the strategy and cannot reach that. */
+  reportNotice(notice: StrategyNotice): void {
+    this.raiseNotice(notice);
   }
 
   /** The engine version this strategy runs on (e.g. `"0.11.0"`), or `"unknown"`. */

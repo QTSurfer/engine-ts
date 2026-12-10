@@ -1,3 +1,5 @@
+import type { Notice } from "@qtsurfer/core";
+
 /**
  * A diagnostic an indicator group raises about its own wiring: it names the indicator concerned and
  * the instrument whose group raised it.
@@ -6,17 +8,11 @@
  * A notice is data, not an exception: the group keeps computing, and the caller reads the notices
  * with `getNotices()` when it wants them.
  */
-export interface IndicatorNotice {
-  /** How much attention this deserves. */
-  readonly level: "INFO" | "WARN" | "ERROR";
-  /** Stable, greppable identifier: callers may switch on it. */
-  readonly code: string;
+export interface IndicatorNotice extends Notice {
   /** The registered name of the indicator concerned. */
   readonly indicatorName: string;
   /** The instrument whose group raised it. */
   readonly instrument: string;
-  /** Human-readable explanation, safe to show to a strategy author. */
-  readonly message: string;
 }
 
 /**

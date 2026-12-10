@@ -129,6 +129,18 @@ A strategy that has finished with a source can ask the platform to detach it, wi
 
 A run invents no fill for what is still open when it ends. `BacktestResult.leftOpen` lists, per instrument in symbol order, the position still held (side, amount net of fees paid in base, average entry price, number of entries) and the orders still resting (side, kind, level, trail, and the amount of a sell; a buy is sized when it fills). The stop an entry attached (its `stopPrice`) is listed as an order too, next to the position it protects. It is read after `onDetach` has run, so an exit that hook places is part of it, and it is empty for a run that ended flat with nothing resting. `describeLeftOpen(leftOpen)` writes it as a sentence. A host calls `setSourceDetaching(true)` around `onDetach`, and while it is set `detach(...)` emits nothing, so a strategy may call it from `onDetach` safely. `StrategyContext.REASON_STRATEGY` is the detach reason for an attachment the strategy itself ended.
 
+### Notices
+
+A notice says something about a run that its result does not. Read them from the strategy after the run:
+
+```ts
+for (const notice of strategy.getNotices()) {
+  console.log(`${notice.level} ${notice.code}: ${notice.message}`);
+}
+```
+
+Each has a `level` (`NOTICE`, `WARN` or `ERROR`), a `code` that code can switch on and a `message` for a person. The strategy's own come first, then those of its indicator groups, instrument by instrument. A backtest raises `strategy.left-open-at-end` when it ends with something in `leftOpen`: `WARN` if an order was left resting, `NOTICE` if only positions are open. `indicator.bar-data-on-ticker-path` comes from an indicator that needs per-bar data and is fed from tickers. A strategy may add its own with `raiseNotice(...)`. One notice of each code is kept (for an indicator's, one per code, indicator and instrument), the first raised, also across runs of the same instance, so build a new strategy for each run.
+
 ### Backtesting
 
 ```ts

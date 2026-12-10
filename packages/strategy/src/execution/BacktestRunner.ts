@@ -4,6 +4,7 @@ import type { MarketHintSignal } from "$signal/MarketHintSignal";
 import { MarketHintKind } from "$signal/MarketHintSignal";
 import { SystemSignal } from "../event/signal/SystemSignal";
 import type { StrategyYield } from "$yield/StrategyYield";
+import { leftOpenAtEnd } from "../StrategyNotice";
 import type { AbstractKlineStrategy } from "../AbstractKlineStrategy";
 import type { AbstractSubscriptionStrategy } from "../AbstractSubscriptionStrategy";
 import type { AbstractTickerStrategy } from "../AbstractTickerStrategy";
@@ -12,7 +13,7 @@ import { StrategyContext } from "../StrategyContext";
 import type { BacktestConfig } from "./BacktestConfig";
 import type { EmulatorSpec } from "./emulator/EmulatorSpec";
 import { BacktestExecutionPipeline } from "./BacktestExecutionPipeline";
-import type { LeftOpen } from "./LeftOpen";
+import { describeLeftOpen, isEmptyLeftOpen, type LeftOpen } from "./LeftOpen";
 import type { EquityPoint, RunOptions, SessionOutput } from "./SessionOutput";
 import { SessionRecorder } from "./SessionRecorder";
 import { YieldMetrics, type YieldMetricsSnapshot } from "./YieldMetrics";
@@ -117,7 +118,8 @@ export class BacktestRunner {
    * {@link StrategyContext.REASON_STRATEGY}. See {@link StrategyDetaches}.
    *
    * No fill is made up for what is still open when the run ends: an order that rests stays resting
-   * and a position stays open, and `leftOpen` says which. It is read after `onDetach` has run.
+   * and a position stays open, and `leftOpen` says which. It is read after `onDetach` has run, and
+   * the same is raised as a `strategy.left-open-at-end` notice on the strategy.
    */
   private static replay<T extends { readonly instrument: string }>(
     strategy: AbstractSubscriptionStrategy<T>,
@@ -241,6 +243,10 @@ export class BacktestRunner {
       const emulator = pipeline.getEmulatorSpec();
       // After onDetach, which may itself leave a position or an order
       const leftOpen = pipeline.leftOpen();
+      if (!isEmptyLeftOpen(leftOpen)) {
+        const ordersResting = leftOpen.instruments.some((entry) => entry.restingOrders.length > 0);
+        strategy.reportNotice(leftOpenAtEnd(describeLeftOpen(leftOpen), ordersResting));
+      }
       return {
         ...(emulator === undefined ? {} : { emulator }),
         yields,

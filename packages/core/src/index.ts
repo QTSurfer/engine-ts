@@ -6,6 +6,7 @@ export * as unaries from "./operators/Unaries";
 export type { Predicate } from "./operators/Predicates";
 export type { UnaryOperator } from "./operators/Unaries";
 export { StateStore } from "./StateStore";
+export type { Notice, NoticeLevel } from "./Notice";
 export type { Ticker } from "./Ticker";
 export { TickerValueSource, getTickerValue } from "./TickerValueSource";
 export type { Kline } from "./Kline";

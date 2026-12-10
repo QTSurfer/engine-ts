@@ -1,4 +1,4 @@
-import { Asset, Instrument, StateStore } from "@qtsurfer/core";
+import { Asset, Instrument, StateStore, type Notice } from "@qtsurfer/core";
 import type { RTIndicator } from "@qtsurfer/indicators";
 import {
   InstrumentGroupRTIndicator,
@@ -70,6 +70,17 @@ export abstract class AbstractSubscriptionStrategy<T> extends AbstractStrategy {
     indicators.forEachPublicable((key, indicator) => {
       signal.set(key, indicator.getValue());
     });
+  }
+
+  // --- Notices ---
+
+  /**
+   * The strategy's own notices first, then those of its indicator groups, instrument by instrument
+   * in symbol order.
+   */
+  override getNotices(): Notice[] {
+    const groups = [...this.instrumentIndicatorGroups.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return [...super.getNotices(), ...groups.flatMap(([, group]) => group.getNotices())];
   }
 
   // --- Instrument tracking ---
