@@ -167,10 +167,12 @@ describe("a detach lets what rests at the venue resolve", () => {
     expect(result.yields).toHaveLength(0);
     // The clock followed the points the venue was shown, to the last one
     expect(strategy.lastEventTimestamp).toBe(prices[4]?.timestamp);
-    // The stop the entry attached is not an order of the strategy; the position it protects is listed
+    // The position and the stop the entry attached, which rests at the venue like any other order
     expect(result.leftOpen.instruments).toHaveLength(1);
     expect(result.leftOpen.instruments[0]?.position?.amount).toBe(10);
-    expect(result.leftOpen.instruments[0]?.restingOrders).toEqual([]);
+    expect(result.leftOpen.instruments[0]?.restingOrders).toEqual([
+      { side: "sell", kind: "stop", amount: 10, price: 50 },
+    ]);
   });
 
   it("once the stop has filled the run ends, and the venue is shown no more", () => {

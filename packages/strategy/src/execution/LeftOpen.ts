@@ -8,8 +8,8 @@ import type { MarketHintKind, OrderKind } from "$signal/MarketHintSignal";
  * not closed stays open, no trade is counted for either, and this says which they were.
  *
  * Read it from {@link BacktestResult.leftOpen}. It is empty when the run ended flat with nothing
- * resting. A stop an entry attached (its `stopPrice`) is the pipeline's own housekeeping and is
- * not listed as an order, but the position it protects is.
+ * resting. The stop an entry attached (its `stopPrice`) rests at the venue like any other order and
+ * is listed as one, next to the position it protects.
  */
 export interface LeftOpen {
   /** One entry per instrument that has a position open or an order resting, in symbol order. */

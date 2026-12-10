@@ -1,3 +1,4 @@
+import type { Notice } from "@qtsurfer/core";
 import type { StrategyContext } from "./StrategyContext";
 import type { StrategyPropertyDef } from "./StrategyPropertyDef";
 import type { StrategyStats } from "./StrategyStats";
@@ -25,6 +26,17 @@ export interface Strategy {
   getPropertyDef(name: string): StrategyPropertyDef | undefined;
 
   reset(instrument: string): void;
+
+  /**
+   * Diagnostics about this strategy and its run, empty when there are none. Read it after a backtest
+   * to learn what its result does not say, such as `strategy.left-open-at-end`.
+   *
+   * A notice is kept once: a strategy instance run a second time keeps the one the first run raised,
+   * as in the Java engine, so build a new instance for each run.
+   *
+   * Optional, as the default method of the Java interface is.
+   */
+  getNotices?(): readonly Notice[];
 
   /**
    * Called when a market-data source is attached to this strategy at the owner's will, before the

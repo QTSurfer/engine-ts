@@ -4,6 +4,8 @@ export type { Strategy } from "./Strategy";
 export { StrategyContext } from "./StrategyContext";
 export type { StrategyContextBuilder } from "./StrategyContext";
 export { StrategyStats } from "./StrategyStats";
+export { LEFT_OPEN_AT_END, leftOpenAtEnd } from "./StrategyNotice";
+export type { StrategyNotice } from "./StrategyNotice";
 export { EngineVersion } from "./EngineVersion";
 export { StrategyCurrencyFilter } from "./StrategyCurrencyFilter";
 export { StrategyPropertyDef, STRATEGY_PROPERTY_TYPES } from "./StrategyPropertyDef";
