@@ -1,3 +1,4 @@
+import type { MarketDataSource, Ticker } from "@qtsurfer/core";
 import type { FeeLeg } from "../FeeLeg";
 import type { FeeModel } from "../simulation/FeeModel";
 import type { FillPolicy } from "../simulation/FillPolicy";
@@ -13,6 +14,16 @@ export interface Emulator {
   readonly feeModel?: FeeModel;
   readonly slippageModel?: SlippageModel;
   readonly fillPolicy?: FillPolicy;
+  /**
+   * A fixed fee of each order, in the quote asset, on top of the fee model's. A fill pays it, and so
+   * does an order the venue refuses.
+   */
+  readonly networkFee?: number;
+  /**
+   * Sees every data point of the run before anything resolves against it, whether or not an order
+   * is waiting. An emulator that keeps state from it serves one run.
+   */
+  onMarketData?(ticker: Ticker, data: MarketDataSource): void;
 }
 
 /** What of the run's own settings an emulator may fall back on. */

@@ -22,6 +22,8 @@ export type {
 export type { BacktestResult } from "./BacktestRunner";
 export type { LeftOpen, LeftOpenInstrument, LeftOpenPosition, RestingOrder } from "./LeftOpen";
 export { NOTHING_LEFT_OPEN, describeLeftOpen, isEmptyLeftOpen } from "./LeftOpen";
+export type { RefusedOrders, RefusedOrdersByReason } from "./RefusedOrders";
+export { NOTHING_REFUSED, describeRefusedOrders } from "./RefusedOrders";
 export type {
   EquityPoint,
   Fill,
@@ -34,7 +36,8 @@ export type {
 } from "./SessionOutput";
 export type { FeeContext, FeeModel } from "./simulation/FeeModel";
 export { FixedFeeModel, MakerTakerFeeModel } from "./simulation/FeeModel";
-export type { SlippageContext, SlippageModel } from "./simulation/SlippageModel";
+export type { ExactInContext, SlippageContext, SlippageModel } from "./simulation/SlippageModel";
+export { OrderRefusedError } from "./simulation/OrderRefusedError";
 export {
   NoSlippage,
   FixedBpsSlippage,

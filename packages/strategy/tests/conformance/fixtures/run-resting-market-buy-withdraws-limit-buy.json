@@ -1,0 +1,155 @@
+{
+  "name": "run-resting-market-buy-withdraws-limit-buy",
+  "tier": "run",
+  "description": "A market buy withdraws the limit buy that rests.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "USDT",
+      "amount": "10000"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "RECEIVED",
+    "percentAmountToLock": null,
+    "slippage": null
+  },
+  "bars": [
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "84",
+      "close": "85",
+      "volume": "100",
+      "quoteVolume": "8500"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "85",
+      "high": "101",
+      "low": "84",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 1,
+      "timestamp": "2026-01-01T00:02:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "limit",
+      "price": "90",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 2,
+      "timestamp": "2026-01-01T00:03:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "market",
+      "price": "100",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 4,
+      "timestamp": "2026-01-01T00:05:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "orderKind": "market",
+      "price": "100",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:03:00Z",
+          "barIndex": 2,
+          "signalBarIndex": 2,
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "100",
+          "base": "100",
+          "quote": "10000",
+          "fee": "0.1",
+          "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "barIndex": 4,
+          "signalBarIndex": 4,
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "100",
+          "base": "99.9",
+          "quote": "9990",
+          "fee": "9.99",
+          "feeAsset": "USDT"
+        }
+      ],
+      "refusals": [],
+      "feesByAsset": {
+        "AAA": "0.1",
+        "USDT": "9.99"
+      },
+      "yields": [
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "instrument": "AAA/USDT",
+          "currency": "USDT",
+          "input": "10000",
+          "output": "9980.01",
+          "yield": "-19.99",
+          "yieldPercent": "-0.2"
+        }
+      ],
+      "finalEquity": "9980.01"
+    }
+  }
+}

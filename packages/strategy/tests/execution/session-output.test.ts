@@ -629,38 +629,37 @@ describe("the onIgnored callback", () => {
     expect(fills.map((f) => f.side)).toEqual(["buy"]);
 
     // One with a distance above zero or a percent is a valid order, not reported
-    pipeline.handle(trailing().setTrailDistance(3));
-    pipeline.handle(trailing().setTrailPercent(5));
+    const byDistance = trailing().setTrailDistance(3);
+    pipeline.handle(byDistance);
     expect(ignored).toHaveLength(3);
+    // The next one takes its place
+    pipeline.handle(trailing().setTrailPercent(5));
+    expect(ignored.slice(3)).toEqual([{ signal: byDistance, reason: "cancelled" }]);
   });
 
-  it("reports a queued order when it resolves, not when it is sent (a limit buy that triggers while long)", () => {
+  it("reports an order that waits when it is sent, by the position held then", () => {
     const { pipeline, ignored, fills } = watch();
     pipeline.handle(buy());
     const limit = buy(95).setOrderKind(OrderKind.limit);
 
     pipeline.handle(limit);
-    pipeline.onTicker(tick(99, START));
-    expect(ignored).toEqual([]);
+    expect(ignored).toEqual([{ signal: limit, reason: "already-long" }]);
 
     pipeline.onTicker(tick(94, START + MINUTE));
-    expect(ignored).toEqual([{ signal: limit, reason: "already-long" }]);
     expect(fills.map((f) => f.side)).toEqual(["buy"]);
   });
 
-  it("reports a queued sell that resolves with no position (a limit sell, and a market sell deferred by the fill policy)", () => {
+  it("reports a sell sent while flat at once, a limit one and one the fill policy would defer", () => {
     const limit = watch();
     const limitSell = sell(105).setOrderKind(OrderKind.limit);
     limit.pipeline.handle(limitSell);
-    limit.pipeline.onTicker(tick(106, START));
     expect(limit.ignored).toEqual([{ signal: limitSell, reason: "no-position" }]);
 
     const deferred = watch({ fillPolicy: new NextBarOpenFill() });
     const marketSell = sell();
     deferred.pipeline.handle(marketSell);
-    expect(deferred.ignored).toEqual([]);
-    deferred.pipeline.onTicker(tick(100, START));
     expect(deferred.ignored).toEqual([{ signal: marketSell, reason: "no-position" }]);
+    expect(deferred.pipeline.hasPending()).toBe(false);
   });
 
   it("reports a stop order of the strategy cancelled when the position closes, but not the stop an entry attached", () => {
@@ -675,20 +674,20 @@ describe("the onIgnored callback", () => {
     expect(fills.map((f) => f.side)).toEqual(["buy", "sell"]);
   });
 
-  it("does not report the stop an entry attached when it resolves after another sell closed the position on the same tick", () => {
+  it("reports the exit withdrawn when the stop an entry attached closes the position on the same tick", () => {
     const { pipeline, ignored, fills } = watch();
-    // Queued first, so it fills before the stop the entry attaches; both fire on the same tick
-    pipeline.handle(sell(100).setOrderKind(OrderKind.stopTrailing).setTrailPercent(5));
     pipeline.handle(buy().setStopPrice(90));
+    const trailing = sell(100).setOrderKind(OrderKind.stopTrailing).setTrailPercent(5);
+    pipeline.handle(trailing);
 
     pipeline.onTicker(tick(85, START + MINUTE));
 
     expect(fills.map((f) => [f.side, f.orderKind])).toEqual([
       ["buy", "market"],
-      ["sell", "stopTrailing"],
+      ["sell", "stop"],
     ]);
     expect(pipeline.getStatus()).toBe(ExecutionStatus.IDLE);
-    expect(ignored).toEqual([]);
+    expect(ignored).toEqual([{ signal: trailing, reason: "cancelled" }]);
   });
 
   it("is optional, and reporting changes no number the pipeline computes", () => {
@@ -788,7 +787,7 @@ describe("ignored signals on the markers", () => {
     expect(finalBalance).toBe(0);
   });
 
-  it("flags a limit buy that triggers while already long, and only that marker", () => {
+  it("flags a limit buy sent while already long, and only that marker", () => {
     const strategy = new ScriptedStrategy({
       1: (s, t) => s.send(new BuySignal("S", t.instrument, t.last ?? 0)),
       2: (s, t) => s.send(new BuySignal("S", t.instrument, 95).setOrderKind(OrderKind.limit)),

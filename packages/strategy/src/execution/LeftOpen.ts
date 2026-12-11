@@ -47,7 +47,7 @@ export interface RestingOrder {
   readonly kind: OrderKind;
   /**
    * The base amount it trades. A sell trades what the position holds (or its share, when the
-   * strategy scales out); a buy is sized when it fills, so it has none yet.
+   * strategy scales out); a buy, what the cash it took when it was sent buys at its signal's price.
    */
   readonly amount?: number;
   /** The level it rests at: a limit order's limit, a stop's trigger. Absent for the other kinds. */

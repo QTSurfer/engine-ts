@@ -29,12 +29,13 @@ export interface IndicatorSeries {
 
 /**
  * Why the execution pipeline dropped a buy or sell signal without a fill:
- *  - `already-long`: a buy while a position is open, in `LONG`. In `LONG_MULTI` a buy adds to the position.
- *  - `no-position`: a sell while no position is open.
+ *  - `already-long`: a buy sent while a position is open, in `LONG`. In `LONG_MULTI` a buy adds to the position.
+ *  - `no-position`: a sell sent while no position is open.
  *  - `no-funds`: a buy with no balance left.
  *  - `zero-size`: a buy or a sell that works out to nothing (`buyPercent` or `sellPercent` at 0).
  *  - `invalid-order`: an order the pipeline cannot work (a trailing stop with no distance to trail by).
- *  - `cancelled`: a queued `stop` order the strategy sent, removed when its instrument's position closed.
+ *  - `cancelled`: a queued order the strategy sent, withdrawn because a later one took its place or its
+ *    instrument's position closed.
  */
 export type IgnoredReason =
   | "already-long"
@@ -42,7 +43,8 @@ export type IgnoredReason =
   | "no-funds"
   | "zero-size"
   | "invalid-order"
-  | "cancelled";
+  | "cancelled"
+  | "venue-refused";
 
 /** A signal the strategy emitted, placed on the chart. */
 export interface SessionMarker {

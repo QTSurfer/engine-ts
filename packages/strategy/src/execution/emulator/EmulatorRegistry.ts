@@ -12,6 +12,7 @@ export class EmulatorRegistry {
       if (byKind.has(factory.kind)) {
         throw new Error(`Two emulator factories register the kind "${factory.kind}"`);
       }
+      checkDeclarations(factory);
       byKind.set(factory.kind, factory);
     }
     this.byKind = byKind;
@@ -68,6 +69,18 @@ export class EmulatorRegistry {
       );
     }
     return factory;
+  }
+}
+
+/** A kind's own parameters: each name once, and each default a value the parameter takes. */
+function checkDeclarations(factory: EmulatorFactory): void {
+  const names = new Set<string>();
+  for (const parameter of factory.parameters) {
+    if (names.has(parameter.name)) {
+      throw new Error(`Emulator "${factory.kind}" declares the parameter "${parameter.name}" twice`);
+    }
+    names.add(parameter.name);
+    if (parameter.default !== undefined) readParameter(parameter, parameter.default);
   }
 }
 

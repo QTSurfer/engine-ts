@@ -1,6 +1,8 @@
 import { EmulatorSpecError } from "./EmulatorSpec";
+import { formatTiers, parseTiers } from "./EmulatorTiers";
 
-export type EmulatorParameterType = "decimal" | "choice";
+/** `integer` is a whole number; `tiers` is a fee table written `fromMarketCap:bps,...`. */
+export type EmulatorParameterType = "decimal" | "integer" | "choice" | "tiers";
 
 /** One parameter of an emulator, described so that an API or a screen can list it. */
 export interface EmulatorParameter {
@@ -8,9 +10,9 @@ export interface EmulatorParameter {
   readonly type: EmulatorParameterType;
   /** What the parameter is when the spec leaves it out; absent when it has no default. */
   readonly default?: number | string;
-  /** Lowest value a `decimal` takes, when it has one. */
+  /** Lowest value a number takes, when it has one. */
   readonly min?: number;
-  /** Highest value a `decimal` takes, when it has one. */
+  /** Highest value a number takes, when it has one. */
   readonly max?: number;
   /** The values a `choice` takes. */
   readonly choices?: readonly string[];
@@ -27,8 +29,19 @@ export function readParameter(parameter: EmulatorParameter, value: unknown): num
     }
     return value;
   }
+  if (parameter.type === "tiers") {
+    if (typeof value !== "string") {
+      throw new EmulatorSpecError(
+        `${named}: expected tiers written fromMarketCap:bps,fromMarketCap:bps, got ${show(value)}`,
+      );
+    }
+    return formatTiers(parseTiers(parameter.name, value));
+  }
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new EmulatorSpecError(`${named}: expected a number, got ${show(value)}`);
+  }
+  if (parameter.type === "integer" && !Number.isSafeInteger(value)) {
+    throw new EmulatorSpecError(`${named}: ${value} is not a whole number`);
   }
   if (parameter.min !== undefined && value < parameter.min) {
     throw new EmulatorSpecError(`${named}: ${value} is below the minimum ${parameter.min}`);

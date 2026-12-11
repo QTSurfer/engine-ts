@@ -1,0 +1,135 @@
+{
+  "name": "run-resting-buy-then-sell-same-bar",
+  "tier": "run",
+  "description": "A limit buy and a limit sell sent on one bar: the sell is dropped, as nothing is held yet.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "USDT",
+      "amount": "10000"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "RECEIVED",
+    "percentAmountToLock": null,
+    "slippage": null
+  },
+  "bars": [
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "93",
+      "close": "94",
+      "volume": "100",
+      "quoteVolume": "9400"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "94",
+      "high": "113",
+      "low": "93",
+      "close": "112",
+      "volume": "100",
+      "quoteVolume": "11200"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "112",
+      "high": "113",
+      "low": "111",
+      "close": "112",
+      "volume": "100",
+      "quoteVolume": "11200"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 1,
+      "timestamp": "2026-01-01T00:02:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "limit",
+      "price": "95",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 1,
+      "timestamp": "2026-01-01T00:02:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "orderKind": "limit",
+      "price": "110",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:03:00Z",
+          "barIndex": 2,
+          "signalBarIndex": 1,
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "95",
+          "base": "105.26315789473684211",
+          "quote": "10000.00000000000000045",
+          "fee": "0.10526315789473684211",
+          "feeAsset": "AAA"
+        }
+      ],
+      "refusals": [
+        {
+          "timestamp": "2026-01-01T00:02:00Z",
+          "barIndex": 1,
+          "signalBarIndex": 1,
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "reasonCode": null,
+          "reason": "Expecting enter a long position with a buy signal, but received: sell AAA/USDT at 110",
+          "fee": null,
+          "feeAsset": null
+        }
+      ],
+      "feesByAsset": {
+        "AAA": "0.10526315789473684211"
+      },
+      "yields": [],
+      "finalEquity": "10000"
+    }
+  }
+}

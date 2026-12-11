@@ -27,7 +27,11 @@ is decoupled from indicator parity.
   start of the next tick (no same-tick lookahead).
 - A `run` fixture is the output of the Java engine: its numbers are exact decimal strings, compared
   with a relative tolerance of 1e-12, its bar timestamps are ISO close times, and a refused signal
-  compares on its time, instrument and side.
+  compares on its instrument, side and the time of its signal. Under `amm` token amounts compare
+  exactly, and so does the text of the first refusal.
+- A `run` fixture lists no fill for the stop an entry attached, and nothing for an order that was
+  withdrawn: the numbers of the first are in the yields, and `attachedStopFills` names the bars
+  (by index) on which one fills.
 - Timestamps are epoch millis in the other tiers; CAGR fixtures space first→last trade an exact
   fraction of 365.25 days so the expected value is closed-form.
 
@@ -62,6 +66,18 @@ much*; the `feeLeg` says *in which asset*:
 | `run-two-instruments-lock-50.json` | run | overlapping positions of two instruments, each entry 50% of the funds with the realized profit |
 | `run-two-instruments-lock-60.json` | run | the cap on what is not locked: with 60% of the funds in one position, the entry on the other instrument takes the 40% left |
 | `run-classic-maker-taker-slippage.json` | run | the `classic` emulator: taker rate on market fills, maker rate on a resting limit fill, slippage on every fill, and an entry sized at its fill price |
+| `run-amm-lone-swap-average.json`, `run-amm-lone-swap-spot.json` | run | the `amm` emulator on pump.fun's curve: the same falling bar priced with the pool's price estimated from the bar, and with the close taken as the pool's price |
+| `run-amm-refused-slippage.json` | run | a buy past `maxSlippagePct` is refused and pays only the network fee |
+| `run-amm-refused-vault.json` | run | a sale a PumpSwap pool cannot pay is refused, the position stays open and a later sell fills |
+| `run-amm-graduation-refuse.json`, `run-amm-graduation-continue.json` | run | a token that graduated during a bar: its exit refused, or priced as a PumpSwap pool |
+| `run-amm-curve-floor.json` | run | a sale at the curve's lowest price is priced on the lowest curve that sold the seller's tokens |
+| `run-resting-buy-then-sell-same-bar.json`, `run-resting-sell-then-buy-same-bar.json`, `run-resting-limit-buy-never-then-sell.json` | run | an order is judged by the position held when it is sent, whatever is queued |
+| `run-resting-buy-replaced.json`, `run-resting-sell-replaced.json`, `run-resting-trailing-sell-replaces-limit-sell.json` | run | one entry and one exit are queued: a later one takes the place of the earlier |
+| `run-resting-market-buy-withdraws-limit-buy.json`, `run-resting-market-sell-withdraws-limit-sell.json`, `run-resting-stop-fires-with-limit-sell-resting.json` | run | what withdraws a queued order: a market order of the same side, and the position closing |
+| `run-resting-two-instruments-resting-lock-60.json`, `run-resting-two-instruments-resting-all-in.json`, `run-resting-stop-buy.json` | run | a queued entry takes its funds when it is sent |
+| `run-resting-multi-sell-then-buy.json` | run | under multi-entry a queued sell and a queued buy of one instrument both rest. It has no fees and compares what the trade gained, not its input and output |
+| `run-resting-attached-stop-and-*.json` | run | the stop an entry attached was placed first, so it fills before a sell of the strategy that crosses on the same bar |
+| `run-amm-resting-*.json` | run | the same rules for market orders on their way to a pool |
 
 ## Sync rule
 
