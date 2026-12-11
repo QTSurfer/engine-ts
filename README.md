@@ -195,8 +195,8 @@ group
   .add("price", TickerValueSource.AutoAskClose)
   .ema("emaFast", 9)
   .ema("emaSlow", 21)
-  .rsi("rsi", 14, true)
-  .window("rsi", "m1", (ss, prev, actual) => {
+  .rsi(14)
+  .window("rsi14", "m1", (ss, prev, actual) => {
     console.log(`RSI changed: ${prev} → ${actual}`);
   });
 ```

@@ -142,9 +142,17 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
     return this.add(InstrumentGroupRTIndicator.RTINDICATOR_PRICE, new ValueRTIndicator());
   }
 
+  /** Sliding simple moving average of the last `periods` updates, registered as `sma` + periods. */
   sma(periods: number): this;
+  /** Sliding simple moving average of the last `periods` updates. */
   sma(name: string, periods: number): this;
+  /**
+   * `discreteMode` picks the window: `false` (the default of the factories without the flag) is the
+   * sliding average, `true` the discrete one, recomputed at the end of each block of `periods` updates and
+   * held in between (see `SmaRTIndicator`).
+   */
   sma(name: string, periods: number, discreteMode: boolean): this;
+  /** Sliding simple moving average of another registered indicator. */
   sma(name: string, indicator: string, periods: number): this;
   sma(
     nameOrPeriods: string | number,
@@ -163,7 +171,7 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
           .withMeta(IndicatorMeta.SOURCE, periodsOrIndicator),
       );
     }
-    const discreteMode = (discreteModeOrPeriods as boolean | undefined) ?? true;
+    const discreteMode = (discreteModeOrPeriods as boolean | undefined) ?? false;
     return this.add(
       nameOrPeriods,
       new SmaRTIndicator(periodsOrIndicator!)
@@ -196,12 +204,14 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
     );
   }
 
+  /** RSI over `periods`, registered as `rsi` + periods, with Wilder's averages. */
   rsi(periods: number): this;
+  /** `sma` picks the averages: `false` for Wilder, `true` for Cutler's sliding simple averages. */
   rsi(periods: number, sma: boolean): this;
   rsi(name: string, periods: number, sma: boolean): this;
   rsi(nameOrPeriods: string | number, periodsOrSma?: number | boolean, sma?: boolean): this {
     if (typeof nameOrPeriods === "number") {
-      const useSma = typeof periodsOrSma === "boolean" ? periodsOrSma : true;
+      const useSma = typeof periodsOrSma === "boolean" ? periodsOrSma : false;
       return this.rsi(InstrumentGroupRTIndicator.PREFIX_RSI + nameOrPeriods, nameOrPeriods, useSma);
     }
     return this.add(
@@ -261,8 +271,7 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
 
   /**
    * Stochastic RSI over `periods`, registered as `stochRsi` + periods, with Wilder's RSI averages. Its output is [0, 100].
-   * `sma` picks the averages instead: `true` for the discrete simple averages, which hold each value for a whole block of
-   * `periods` updates and collapse the stochastic to 0 and 100 on real series.
+   * `sma` picks the averages instead: `true` for Cutler's sliding simple averages.
    */
   stochRsi(periods: number): this;
   stochRsi(periods: number, sma: boolean): this;
@@ -528,7 +537,7 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
   }
 
   /**
-   * How often the price changes, averaged over `periods` updates by a simple moving average;
+   * How often the price changes, averaged over `periods` updates by a sliding simple moving average;
    * registered as `vol` + periods.
    */
   volatility(periods: number): this;
@@ -546,8 +555,8 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
   }
 
   /**
-   * The average absolute percent change between updates, over `periods` updates; registered as
-   * `pvol` + periods.
+   * The average absolute percent change between updates, over a sliding window of `periods` updates;
+   * registered as `pvol` + periods.
    */
   percentVolatility(periods: number): this;
   percentVolatility(name: string, periods: number): this;

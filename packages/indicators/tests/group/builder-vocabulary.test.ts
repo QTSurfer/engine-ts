@@ -237,9 +237,8 @@ describe("cci", () => {
     close(series(group, "cci3", [10, 20, 60, 100]), [0, 200 / 3, 100, 100]);
   });
 
-  it("uses Wilder's RSI averages by default, and the discrete ones only with the flag", () => {
-    // A random walk of 400 closes, step 1 from 100: the same shape of series as the Java builder's test, not the same
-    // numbers. The discrete averages collapse the stochastic to 0 and 100; Wilder's do not.
+  it("uses Wilder's RSI averages by default, and Cutler's sliding ones only with the flag", () => {
+    // A random walk of 400 closes, step 1 from 100
     let state = 42;
     const next = () => ((state = (state * 1103515245 + 12345) % 2147483648) / 2147483648);
     const closes: number[] = [];
@@ -254,9 +253,10 @@ describe("cci", () => {
     const explicitWilder = series(priceGroup().stochRsi(14, false), "stochRsi14", closes);
     const withSma = series(priceGroup().stochRsi(14, true), "stochRsi14", closes);
     expect(byDefault).toEqual(explicitWilder);
-    const tail = (values: number[]) => values.slice(100);
-    expect(tail(withSma).every((v) => Math.abs(v) < 1e-9 || Math.abs(v - 100) < 1e-9)).toBe(true);
-    expect(tail(byDefault).some((v) => Math.abs(v) > 1e-9 && Math.abs(v - 100) > 1e-9)).toBe(true);
+    expect(withSma).not.toEqual(byDefault);
+    for (const values of [byDefault, withSma]) {
+      expect(values.slice(100).some((v) => v > 1e-9 && v < 100 - 1e-9)).toBe(true);
+    }
   });
 
   it("takes the named overloads with the same flag", () => {
@@ -291,13 +291,14 @@ describe("stochRsi", () => {
   });
 
   it("is where the RSI sits in its own range of the last periods", () => {
-    // Cutler RSI(3) over 10, 12, 11, 13, 14, 13 is 0, 0, 66.67, 66.67, 66.67, 75 (averages move
-    // at ticks 3 and 6). Its first two values are the warm-up of the RSI and stay out of the window.
-    // StochRSI = 100 * (rsi - min) / (max - min) over the last 3 valid RSI values:
-    //   warm-up 0   0   [66.67] 0   [66.67 x2] 0   [66.67 x3] 0   [66.67, 66.67, 75] 100
-    // The discrete averages (the flag): the default is Wilder's now, see below
+    // Cutler RSI(3), sliding, over 10, 12, 11, 13, 14, 13 is 0, 0, 66.67, 80, 75, 75. Its first two values
+    // are the warm-up of the RSI and stay out of the window. StochRSI = 100 * (rsi - min) / (max - min)
+    // over the last 3 valid RSI values:
+    //   warm-up 0   0   [66.67] 0   [66.67, 80] 100   [66.67, 80, 75] 62.5   [80, 75, 75] 0
+    // Cutler's averages need the flag: the default is Wilder's, see below
     const group = priceGroup().stochRsi(3, true);
-    expect(series(group, "stochRsi3", [10, 12, 11, 13, 14, 13])).toEqual([0, 0, 0, 0, 0, 100]);
+    const values = series(group, "stochRsi3", [10, 12, 11, 13, 14, 13]);
+    close(values, [0, 0, 0, 100, 62.5, 0]);
   });
 
   it("takes the same values through the positional and the named form", () => {

@@ -14,7 +14,7 @@ const prices = Array.from({ length: BARS }, (_, i) => 100 + 12 * Math.sin(i / 5)
 
 describe("StochasticRsiRTIndicator warm-up", () => {
   it("is ready and equal to the definition once the window holds valid RSI values", () => {
-    const reference = new RsiRTIndicator(PERIODS, null, true);
+    const reference = new RsiRTIndicator(PERIODS, null, false);
     const rsi = new Array<number>(BARS).fill(0);
     let firstValidRsi = -1;
     const stochastic = new StochasticRsiRTIndicator(PERIODS);

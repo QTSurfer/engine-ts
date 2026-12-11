@@ -52,7 +52,7 @@ describe("LossRTIndicator", () => {
 
   it("testFromTickerFixturesClosingPricesList", () => {
     const loss = new LossRTIndicator();
-    const sma = new SmaRTIndicator(14, loss);
+    const sma = new SmaRTIndicator(14, loss).withDiscreteMode(true);
     for (const price of CLOSE_PRICES_LIST) {
       sma.update(price);
     }

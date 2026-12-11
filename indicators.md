@@ -26,7 +26,7 @@ Update the row in the same change that adds a class or a builder method:
 
 | Indicator | Class | Builder | Bars | Notes |
 |---|---|---|---|---|
-| SMA | `SmaRTIndicator` | `sma` |  | discrete and moving modes |
+| SMA | `SmaRTIndicator` | `sma` |  | sliding by default; discrete (block) mode with `withDiscreteMode(true)` |
 | EMA | `EmaRTIndicator` | `ema` |  |  |
 | WMA | `WmaRTIndicator` | — |  | O(window) per update; `wma` registers the incremental form below |
 | WMA, incremental | `WmaIncrementalRTIndicator` | `wma` |  | O(1) per update |
@@ -39,7 +39,7 @@ Update the row in the same change that adds a class or a builder method:
 
 | Indicator | Class | Builder | Bars | Notes |
 |---|---|---|---|---|
-| RSI | `RsiRTIndicator` | `rsi` |  |  |
+| RSI | `RsiRTIndicator` | `rsi` |  | Wilder's averages by default; `sma = true` for Cutler's sliding ones |
 | Stochastic RSI | `StochasticRsiRTIndicator` | `stochRsi` |  |  |
 | MACD | `MacdRTIndicator` | `macd` |  |  |
 | CCI | `CciRTIndicator` | `cci` |  |  |

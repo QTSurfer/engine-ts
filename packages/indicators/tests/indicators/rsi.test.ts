@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { RsiRTIndicator } from "$indicators/RsiRTIndicator";
+import { ValueRTIndicator } from "$numeric/ValueRTIndicator";
 import { CLOSE_PRICES_LIST } from "../fixtures";
 
 describe("RsiRTIndicator", () => {
@@ -22,7 +23,7 @@ describe("RsiRTIndicator", () => {
   });
 
   it("testFromFixturesClosingPricesList14Periods", () => {
-    const rsi = new RsiRTIndicator(14);
+    const rsi = new RsiRTIndicator(14, true);
     for (let i = 0; i < 14; i++) {
       rsi.update(CLOSE_PRICES_LIST[i]);
     }
@@ -40,7 +41,7 @@ describe("RsiRTIndicator", () => {
   });
 
   it("testFromFixturesClosingPricesList14Periods2Cycles", () => {
-    const rsi = new RsiRTIndicator(14);
+    const rsi = new RsiRTIndicator(14, true);
     for (let i = 0; i < 28; i++) {
       rsi.update(CLOSE_PRICES_LIST[i]);
     }
@@ -58,7 +59,7 @@ describe("RsiRTIndicator", () => {
   });
 
   it("testReset", () => {
-    const rsi = new RsiRTIndicator(14);
+    const rsi = new RsiRTIndicator(14, true);
     for (let i = 0; i < 14; i++) {
       rsi.update(CLOSE_PRICES_LIST[i]);
     }
@@ -111,14 +112,80 @@ describe("RsiRTIndicator", () => {
       }
     });
 
-    it("a plateau after a rise drops to 0 at the first quiet period with the simple averaging", () => {
-      // The averages refresh at the end of each period of 14 ticks (13, 27, 41, 55, 69...). The last gain is
-      // at tick 29, in the period that ends at 41; the period that ends at 55 holds none
+    it("a plateau after a rise drops to 0 once the window holds no gain with the simple averaging", () => {
+      // The averages slide over the last 14 ticks. The last gain is at tick 29, so the window of tick 42
+      // still holds it and the window of tick 43 holds none
       const rsi = new RsiRTIndicator(14, true);
       for (let i = 0; i < 80; i++) {
         const value = rsi.update(i < 30 ? 100 + i : 129);
-        if (i >= 13 && i < 55) expect(value, `tick ${i}`).toBe(100);
-        else if (i >= 55) expect(value, `tick ${i}`).toBe(0);
+        if (i >= 13 && i < 43) expect(value, `tick ${i}`).toBe(100);
+        else if (i >= 43) expect(value, `tick ${i}`).toBe(0);
+      }
+    });
+
+    it("a plateau reads 0 and never leaves the range with the simple averaging", () => {
+      // Changes do not always add up exactly, so a running sum can keep a residue of either sign once its
+      // window has emptied: seen with a low-priced asset and with a source around zero
+      for (const [level, step] of [[0.00002, 0.0000003], [0, 0.3]]) {
+        for (let seed = 1; seed <= 50; seed++) {
+          let state = seed;
+          const next = () => (state = (state * 48271) % 2147483647) / 2147483647 - 0.5;
+          const rsi = new RsiRTIndicator(14, true);
+          let value = level;
+          for (let i = 0; i < 100; i++) {
+            value = level + next() * step;
+            const read = rsi.update(value);
+            expect(read >= 0 && read <= 100, `seed ${seed}, tick ${i}: ${read}`).toBe(true);
+          }
+          for (let i = 0; i < 40; i++) {
+            const read = rsi.update(value);
+            expect(read >= 0 && read <= 100, `seed ${seed}, flat tick ${i}: ${read}`).toBe(true);
+            // The 14th flat update pushes the last change out of the window
+            if (i >= 13) expect(read, `level ${level}, seed ${seed}, flat tick ${i}`).toBe(0);
+          }
+        }
+      }
+    });
+  });
+
+  describe("averaging", () => {
+    it("is Wilder's by default", () => {
+      const byPeriods = new RsiRTIndicator(14);
+      const withSource = new RsiRTIndicator(14, null, false);
+      const withoutFlag = new RsiRTIndicator(14, new ValueRTIndicator());
+      for (const price of CLOSE_PRICES_LIST) {
+        const expected = withSource.update(price);
+        expect(byPeriods.update(price)).toBe(expected);
+        expect(withoutFlag.update(price)).toBe(expected);
+      }
+    });
+
+    it("takes the last periods gains and losses with sma", () => {
+      const rsi = new RsiRTIndicator(14, true);
+      CLOSE_PRICES_LIST.forEach((close, i) => {
+        const value = rsi.update(close);
+        // From the second window on, every gain and loss in the window comes from a real change
+        if (i < 14) return;
+        let gain = 0;
+        let loss = 0;
+        for (let j = i - 13; j <= i; j++) {
+          const change = CLOSE_PRICES_LIST[j] - CLOSE_PRICES_LIST[j - 1];
+          gain += Math.max(change, 0);
+          loss += Math.max(-change, 0);
+        }
+        expect(value, `tick ${i}`).toBeCloseTo((100 * gain) / (gain + loss), 9);
+      });
+    });
+
+    it("makes no difference without a period", () => {
+      const reference = new RsiRTIndicator(0, true);
+      const others = [new RsiRTIndicator(), new RsiRTIndicator(0), new RsiRTIndicator(0, false)];
+      for (const price of CLOSE_PRICES_LIST) {
+        const expected = reference.update(price);
+        expect(expected >= 0 && expected <= 100).toBe(true);
+        for (const rsi of others) {
+          expect(rsi.update(price)).toBe(expected);
+        }
       }
     });
   });
