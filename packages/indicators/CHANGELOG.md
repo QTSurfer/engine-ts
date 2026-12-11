@@ -1,5 +1,28 @@
 # @qtsurfer/indicators
 
+## 0.22.0
+
+### Minor Changes
+
+- [#29](https://github.com/QTSurfer/engine-ts/pull/29) [`00e1da4`](https://github.com/QTSurfer/engine-ts/commit/00e1da4537c8b406a1323e5ed55583f7fe4c21d4) Thanks [@mrmx](https://github.com/mrmx)! - **Behaviour change: `sma` is a sliding average and `rsi` is Wilder's, unless you ask otherwise.** A strategy that does not name the mode computes different values after upgrading, as it does on the Java engine.
+
+  - `new SmaRTIndicator(periods)`, the `sma(...)` builders, `volatility(...)`, `percentVolatility(...)` and `DistanceFromMaRTIndicator.sma(...)` now average the last `periods` values at every update. They used to average each block of `periods` values and hold the result until the next block closed. For the old values call `withDiscreteMode(true)`, or `sma(name, periods, true)` on a group.
+  - `new RsiRTIndicator(periods)`, `rsi(periods)` and `new StochasticRsiRTIndicator(periods)` now use Wilder's smoothing. For simple averages pass `sma = true`.
+  - `sma = true` on the RSI and the Stochastic RSI now means Cutler's RSI over sliding averages. The RSI over block averages is no longer available.
+  - With `sma = true`, an average over a window with no gain (or no loss) is exactly 0, so the RSI stays within 0 and 100.
+  - `new RsiRTIndicator(0, false)` no longer reads `NaN`.
+
+  Bollinger bands, the standard deviation, MACD and the exponential averages do not change.
+
+- [#26](https://github.com/QTSurfer/engine-ts/pull/26) [`2cae1e4`](https://github.com/QTSurfer/engine-ts/commit/2cae1e4c945194132cb5002b8bb787676ed34f0a) Thanks [@mrmx](https://github.com/mrmx)! - Strategies have notices, as in the Java engine. `strategy.getNotices()` returns the strategy's own and then those of its indicator groups, and a backtest that ends with a position open or an order resting raises `strategy.left-open-at-end` (`WARN` if an order rests, `NOTICE` if only positions are open). A strategy can raise its own with `raiseNotice(...)`. `Notice` and `NoticeLevel` are new in `@qtsurfer/core`.
+
+  Type change: `IndicatorNotice` extends `Notice`, so its levels are `NOTICE`, `WARN` and `ERROR`. `INFO` is gone; no notice was ever raised with it.
+
+### Patch Changes
+
+- Updated dependencies [[`2cae1e4`](https://github.com/QTSurfer/engine-ts/commit/2cae1e4c945194132cb5002b8bb787676ed34f0a)]:
+  - @qtsurfer/core@0.22.0
+
 ## 0.21.0
 
 ### Minor Changes
