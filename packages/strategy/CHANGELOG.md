@@ -1,5 +1,43 @@
 # @qtsurfer/strategy
 
+## 0.22.0
+
+### Minor Changes
+
+- [#28](https://github.com/QTSurfer/engine-ts/pull/28) [`3c8f3f1`](https://github.com/QTSurfer/engine-ts/commit/3c8f3f16f3637c020bde10b27b972cfed48a3003) Thanks [@mrmx](https://github.com/mrmx)! - New `amm` execution emulator, for tokens that trade against an on-chain pool: pump.fun's bonding curve, a PumpSwap pool or a constant-product pool. It rebuilds the pool from the price an order lands at and prices the swap in the integer arithmetic of the chain, with the pool's fee, a network fee, graduation and a slippage limit. `auto` with `venue: "dex"` now resolves to it. The run's `feeLeg` must be `QUOTE`.
+
+  A venue can refuse an order: `BacktestResult.refusedOrders` counts them, the strategy gets a `strategy.orders-refused` notice and the signal's marker says `venue-refused`.
+
+  For custom models: `SlippageContext` also carries `instrument`, `baseAmount` and `orderPrice`; a `SlippageModel` may price a buy from what it spends with `buyExactIn`, and may refuse an order by throwing `OrderRefusedError`.
+
+  Type change: `IgnoredReason` gains `venue-refused`, so an exhaustive switch over it needs the case.
+
+- [#23](https://github.com/QTSurfer/engine-ts/pull/23) [`5ba017a`](https://github.com/QTSurfer/engine-ts/commit/5ba017a72b4ae244c8f05e93fa4378000f4ce588) Thanks [@mrmx](https://github.com/mrmx)! - A detach ends what the strategy is given, and nothing else. After `detach(...)` the strategy gets no more data of the instrument, but the simulated venue is still shown it for as long as something is pending: an order resting there (a limit, a stop, a trailing stop, a market order the fill policy lands on a later data point) or the stop an entry attached. A run that detached everything goes on, showing only the venue, until nothing is pending. Before, an exit placed in the same update as the detach, with a fill policy that lands it later, was lost. `totalTicks` still counts only the points the strategy was given.
+
+  A run invents no fill for what is still open when it ends. `BacktestResult.leftOpen` lists, per instrument, the position still held and the orders still resting, the stop an entry attached among them, read after `onDetach` has run; `describeLeftOpen` writes it as a sentence.
+
+- [#22](https://github.com/QTSurfer/engine-ts/pull/22) [`517753c`](https://github.com/QTSurfer/engine-ts/commit/517753ccca8d2ccfdfdb45ad18345b42a95b4f84) Thanks [@mrmx](https://github.com/mrmx)! - A backtest can name its execution emulator with `BacktestConfig.emulator`, a kind and its parameters, checked before the run; the result carries it resolved in `BacktestResult.emulator`. Two kinds: `classic`, the fee and slippage of the simulation as parameters, and `auto`, which picks the kind from the venue type. `emulators` lists the kinds and their parameters. A run without a spec does not change.
+
+- [#28](https://github.com/QTSurfer/engine-ts/pull/28) [`3c8f3f1`](https://github.com/QTSurfer/engine-ts/commit/3c8f3f16f3637c020bde10b27b972cfed48a3003) Thanks [@mrmx](https://github.com/mrmx)! - **Behaviour change in backtests.** An order is judged and funded when it is sent, as the Java engine does, not when it fills:
+
+  - a sell sent while flat is dropped (`no-position`) and a buy sent while long is dropped (`already-long`), even if a queued order would change that first;
+  - a queued buy takes its cash when it is sent, so later buys, of any instrument, are sized without it;
+  - one buy and one sell of the strategy are queued per instrument: a later one withdraws the earlier one (`cancelled`). Under `LONG_MULTI` every buy stays queued. The stop an entry attached is not affected;
+  - closing a position withdraws every order queued for its instrument;
+  - `leftOpen` states an `amount` for a queued buy too.
+
+  A strategy that kept two sell orders queued, a stop-loss and a take-profit, now keeps only the last one: put the stop-loss on the entry with `setStopPrice`.
+
+- [#26](https://github.com/QTSurfer/engine-ts/pull/26) [`2cae1e4`](https://github.com/QTSurfer/engine-ts/commit/2cae1e4c945194132cb5002b8bb787676ed34f0a) Thanks [@mrmx](https://github.com/mrmx)! - Strategies have notices, as in the Java engine. `strategy.getNotices()` returns the strategy's own and then those of its indicator groups, and a backtest that ends with a position open or an order resting raises `strategy.left-open-at-end` (`WARN` if an order rests, `NOTICE` if only positions are open). A strategy can raise its own with `raiseNotice(...)`. `Notice` and `NoticeLevel` are new in `@qtsurfer/core`.
+
+  Type change: `IndicatorNotice` extends `Notice`, so its levels are `NOTICE`, `WARN` and `ERROR`. `INFO` is gone; no notice was ever raised with it.
+
+### Patch Changes
+
+- Updated dependencies [[`00e1da4`](https://github.com/QTSurfer/engine-ts/commit/00e1da4537c8b406a1323e5ed55583f7fe4c21d4), [`2cae1e4`](https://github.com/QTSurfer/engine-ts/commit/2cae1e4c945194132cb5002b8bb787676ed34f0a)]:
+  - @qtsurfer/indicators@0.22.0
+  - @qtsurfer/core@0.22.0
+
 ## 0.21.0
 
 ### Patch Changes
