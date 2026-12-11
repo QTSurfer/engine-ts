@@ -2,10 +2,8 @@
  * Small seeded PRNG (mulberry32) for the `RANDOM`/`LHS` samplers.
  *
  * The canonical engine seeds `java.util.Random` from `SweepSpec.seed()`.
- * TypeScript has no equivalent in the standard library, so this reuses the
- * mulberry32 pattern already established in
- * `packages/indicators-trading-signals/src/BenchmarkPriceData.ts` (kept
- * local — deliberately not imported across packages). It gives the same
+ * TypeScript has no equivalent in the standard library, so this uses
+ * mulberry32, a small 32-bit generator. It gives the same
  * *contract* as the canonical engine: deterministic given a seed, so the
  * same `(spec, seed)` always reproduces the same TS sample list. It is a
  * different generator, so random/LHS draws are **not** numerically identical

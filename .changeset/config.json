@@ -18,9 +18,7 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": [
-    "@qtsurfer/indicators-trading-signals"
-  ],
+  "ignore": [],
   "privatePackages": {
     "version": false,
     "tag": false

@@ -15,7 +15,6 @@ TypeScript port of [QTSurfer](https://qtsurfer.com)'s quantitative trading engin
 | `@qtsurfer/core` | Shared types and data structures (`Ticker`, `Kline`, `TickerValueSource`, `KlineValueSource`, `MarketSnapshotValueSource`, `WindowSeriesStore`, `StateStore`) |
 | `@qtsurfer/indicators` | Real-time streaming indicators (EMA, SMA, RSI, MACD, Bollinger, HMA, KAMA, TEMA, WMA, CCI, StochasticRSI, ATR) + time-windowed aggregation + instrument groups (ticker and kline sources) |
 | `@qtsurfer/strategy` | Strategy framework — signal hierarchy, backtest execution pipeline, yield metrics |
-| `@qtsurfer/indicators-trading-signals` | Comparison benchmarks vs [trading-signals](https://github.com/bennycode/trading-signals) |
 
 ## Installation
 

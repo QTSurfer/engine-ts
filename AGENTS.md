@@ -35,7 +35,6 @@ pnpm clean
 
 # Run benchmarks
 pnpm --filter @qtsurfer/indicators bench
-pnpm --filter @qtsurfer/indicators-trading-signals bench
 ```
 
 ### Standalone Benchmarks — @qtsurfer/indicators
@@ -97,7 +96,6 @@ Every indicator of the Java engine, with its TS class (or none yet) and the buil
 packages/
 ├── core/                          # @qtsurfer/core
 ├── indicators/                    # @qtsurfer/indicators
-├── indicators-trading-signals/    # @qtsurfer/indicators-trading-signals
 └── strategy/                      # @qtsurfer/strategy
 ```
 
@@ -120,13 +118,6 @@ packages/
   - `helpers/` — `PeriodCounterRTIndicator`, `GainRTIndicator`, `LossRTIndicator`, `MaxRTIndicator`, `MinRTIndicator`, `CountRTIndicator`, `RateChangeRTIndicator`, `PredicatePeriodCounterRTIndicator`, `PercentChangePeriodRTIndicator`, `VolatilityRTIndicator`, `PercentVolatilityRTIndicator`, `OnChangeRTIndicator`, `WindowTimeRTIndicator`
   - `indicators/` — `RsiRTIndicator`, `MacdRTIndicator`, `CciRTIndicator`, `StochasticRsiRTIndicator`, `DistanceRTIndicator`, `DistanceFromMaRTIndicator`, `AtrRTIndicator`
   - `bollinger/` — `BollingerBandsRTIndicator`, `BollingerBandWidthRTIndicator`, `BollingerPercentBRTIndicator`
-
-- **@qtsurfer/indicators-trading-signals** — Comparison tests and benchmarks: RT indicators vs [trading-signals](https://github.com/bennycode/trading-signals) library:
-  - 7 comparison test suites (EMA, SMA, WMA, RSI, MACD, Bollinger Bands, StochRSI) — 28 tests total
-  - `TradingSignalsAdapter` — generic adapter wrapping any trading-signals indicator into `RTIndicator`
-  - `BenchmarkPriceData` — 10k seeded random walk for reproducible benchmarks
-  - vitest bench suite comparing throughput: RT native vs trading-signals
-  - Run: `pnpm --filter @qtsurfer/indicators-trading-signals test` / `bench`
 
 - **@qtsurfer/strategy** — Strategy framework: signal hierarchy, the strategy classes (`AbstractStrategy`, `AbstractTickerStrategy`, `AbstractKlineStrategy`), the `onAttach` / `onDetach` hooks and their `StrategyContext`, `detach(...)` and its `SystemSignal`, the backtest execution pipeline with its simulation layer, yield metrics. Also holds the cross-engine conformance suite (`tests/conformance/`)
 
@@ -225,7 +216,6 @@ pnpm --filter @qtsurfer/indicators vitest
 | @qtsurfer/core | 35 | `WindowSeriesStore`, `StateStore`, operators |
 | @qtsurfer/indicators | 257 | Phases 1-4: averages (EMA, SMA, MMA, WMA, WmaIncremental, HMA, TEMA, KAMA), helpers (Gain, Loss, Max, Min, Count, RateChange, PeriodCounter, PredicatePeriodCounter, PercentChangePeriod, Volatility, PercentVolatility, OnChange, WindowTime), numeric (Value, Constant, ReadOnly, Sum, Round, Transform, Clamp, ClampPredicate, Predicate, Conditional, BiFunction), statistics (Variance, StdDev), indicators (RSI, MACD, CCI, StochRSI, Distance, DistanceFromMa, ATR), bollinger (Bands, BandWidth) — matching Java reference values |
 | @qtsurfer/strategy | 510 | Strategy hierarchy, backtest pipeline and simulation layer, yield metrics, conformance suite |
-| @qtsurfer/indicators-trading-signals | 28 | Convergence, value range, correlation, and reset tests for EMA, SMA, WMA, RSI, MACD, Bollinger Bands, StochRSI vs trading-signals library |
 
 ### Cross-validation with Java
 Test expected values are taken directly from the Java test suite (`Fixtures.CLOSE_PRICES_LIST` = Wilder's 33-element dataset). Any new indicator port must match the Java test assertions exactly.
