@@ -1128,8 +1128,8 @@ describe("indicator series", () => {
 
   it("is null until an indicator with a warm-up is ready (sma 3)", () => {
     const sma = named(runWith(true, (i) => void i.sma(3)), "sma3");
-    // The default sma works on blocks of 3 points: it holds 20 until the next block closes
-    expect(sma.values).toEqual([null, null, 20, 20, 20]);
+    // The default sma slides over the last 3 points
+    expect(sma.values).toEqual([null, null, 20, 30, 40]);
     expect(sma.id).toBe("sma");
   });
 
@@ -1152,9 +1152,9 @@ describe("indicator series", () => {
     expect(named(session, "dist").values[4]).toBeCloseTo((10 / 35) * 100, 10);
   });
 
-  it("follows a sliding sma point by point", () => {
-    const sma = named(runWith(true, (i) => void i.sma("slide", 3, false)), "slide");
-    expect(sma.values).toEqual([null, null, 20, 30, 40]);
+  it("holds the value of a discrete sma until its next block closes", () => {
+    const sma = named(runWith(true, (i) => void i.sma("block", 3, true)), "block");
+    expect(sma.values).toEqual([null, null, 20, 20, 20]);
   });
 
   it("keeps the values of a ready indicator and nulls those of an unready one", () => {

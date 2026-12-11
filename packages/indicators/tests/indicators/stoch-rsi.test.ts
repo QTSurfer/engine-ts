@@ -91,18 +91,21 @@ describe("StochasticRsiRTIndicator", () => {
   });
 
   it("is the position of the RSI inside the RSI range of the last periods", () => {
-    // Cutler RSI(3) over 10, 12, 11, 13, 14, 13. It moves at the end of each period (ticks 3 and 6)
-    // and the averages are held in between.
-    //   tick 3: avg gain (0 + 2 + 0) / 3 = 2/3, avg loss (0 + 0 + 1) / 3 = 1/3, RS 2, RSI 100 - 100/3
-    //   tick 6: avg gain (2 + 1 + 0) / 3 = 1,   avg loss (0 + 0 + 1) / 3 = 1/3, RS 3, RSI 75
-    // RSI by tick: 0, 0, 66.67, 66.67, 66.67, 75. The RSI is ready from tick 3, and only its valid
-    // values go into the window. StochRSI is 100 * (rsi - min) / (max - min) over that window:
-    //   tick 1, 2: the RSI is warming up (it says 0)   0
-    //   tick 3: [66.67]              num 0 -> 0
-    //   tick 4: [66.67 x2]           num 0 -> 0
-    //   tick 5: [66.67 x3]           num 0 -> 0   (the window is full: ready from here, tick 2n - 1)
-    //   tick 6: [66.67, 66.67, 75]   100 * 8.33 / 8.33 = 100
-    const stochRsi = new StochasticRsiRTIndicator(3);
-    expect([10, 12, 11, 13, 14, 13].map((price) => stochRsi.update(price))).toEqual([0, 0, 0, 0, 0, 100]);
+    // Cutler RSI(3) over 10, 12, 11, 13, 14, 13: the averages slide over the last 3 gains and losses,
+    // and hold their first value until the first period is complete.
+    //   tick 3: gains 0 2 0, losses 0 0 1 -> RS 2, RSI 66.67
+    //   tick 4: gains 2 0 2, losses 0 1 0 -> RS 4, RSI 80
+    //   tick 5: gains 0 2 1, losses 1 0 0 -> RS 3, RSI 75
+    //   tick 6: gains 2 1 0, losses 0 0 1 -> RS 3, RSI 75
+    // The RSI is ready from tick 3, and only its valid values go into the window. StochRSI is
+    // 100 * (rsi - min) / (max - min) over that window:
+    //   tick 1, 2: the RSI is warming up (it says 0)           0
+    //   tick 3: [66.67]              num 0                  -> 0
+    //   tick 4: [66.67, 80]          100 * 13.33 / 13.33    -> 100
+    //   tick 5: [66.67, 80, 75]      100 * 8.33 / 13.33     -> 62.5 (the window is full: ready from here)
+    //   tick 6: [80, 75, 75]         num 0                  -> 0
+    const stochRsi = new StochasticRsiRTIndicator(3, null, true);
+    const values = [10, 12, 11, 13, 14, 13].map((price) => stochRsi.update(price));
+    [0, 0, 0, 100, 62.5, 0].forEach((expected, i) => expect(values[i], `tick ${i + 1}`).toBeCloseTo(expected, 9));
   });
 });

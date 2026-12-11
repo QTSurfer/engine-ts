@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { SmaRTIndicator } from "$averages/SmaRTIndicator";
+import { ValueRTIndicator } from "$numeric/ValueRTIndicator";
+import { CLOSE_PRICES_LIST } from "../fixtures";
 
 describe("SmaRTIndicator", () => {
   it("testBasic (2-period default)", () => {
@@ -16,7 +18,7 @@ describe("SmaRTIndicator", () => {
   });
 
   it("testBasicWithMoreThan2Periods", () => {
-    const sma = new SmaRTIndicator(3);
+    const sma = new SmaRTIndicator(3).withDiscreteMode(true);
     sma.update(1);
     expect(sma.getValue()).toBe(1);
     expect(sma.periodCycles).toBe(0);
@@ -72,7 +74,7 @@ describe("SmaRTIndicator", () => {
   });
 
   it("testDiscreteModeSlidingWindow", () => {
-    const sma = new SmaRTIndicator(3);
+    const sma = new SmaRTIndicator(3).withDiscreteMode(true);
     sma.update(10);
     expect(sma.getValue()).toBe(10);
     expect(sma.periodCycles).toBe(0);
@@ -105,7 +107,7 @@ describe("SmaRTIndicator", () => {
   });
 
   it("testDiscreteModeWithReset", () => {
-    const sma = new SmaRTIndicator(3);
+    const sma = new SmaRTIndicator(3).withDiscreteMode(true);
     sma.update(10);
     sma.update(20);
     sma.update(30);
@@ -126,7 +128,7 @@ describe("SmaRTIndicator", () => {
   });
 
   it("testModeComparison", () => {
-    const discreteSma = new SmaRTIndicator(3);
+    const discreteSma = new SmaRTIndicator(3).withDiscreteMode(true);
     const movingSma = new SmaRTIndicator(3).withDiscreteMode(false);
 
     const values = [10, 20, 30, 40, 50, 60];
@@ -136,5 +138,51 @@ describe("SmaRTIndicator", () => {
     }
 
     expect(discreteSma.getValue()).toBe(movingSma.getValue());
+  });
+
+  const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+  it("is the sliding average by default", () => {
+    const byDefault = new SmaRTIndicator(5);
+    const decoratingByDefault = new SmaRTIndicator(5, new ValueRTIndicator());
+    const sliding = new SmaRTIndicator(5).withDiscreteMode(false);
+
+    CLOSE_PRICES_LIST.forEach((close, i) => {
+      const value = byDefault.update(close);
+      expect(value, `update ${i + 1}`).toBe(sliding.update(close));
+      expect(decoratingByDefault.update(close)).toBe(value);
+      // The first value is held until the first period is complete
+      const expected = i >= 4 ? mean(CLOSE_PRICES_LIST.slice(i - 4, i + 1)) : CLOSE_PRICES_LIST[0];
+      expect(value, `update ${i + 1}`).toBeCloseTo(expected, 9);
+    });
+  });
+
+  it("is the average of each block in the discrete mode", () => {
+    const discrete = new SmaRTIndicator(5).withDiscreteMode(true);
+    let expected = CLOSE_PRICES_LIST[0];
+
+    CLOSE_PRICES_LIST.forEach((close, i) => {
+      if ((i + 1) % 5 === 0) {
+        expected = mean(CLOSE_PRICES_LIST.slice(i - 4, i + 1));
+      }
+      expect(discrete.update(close), `update ${i + 1}`).toBeCloseTo(expected, 9);
+    });
+  });
+
+  it("makes no difference between the modes without a period", () => {
+    const smas = [
+      new SmaRTIndicator(),
+      new SmaRTIndicator().withDiscreteMode(false),
+      new SmaRTIndicator().withDiscreteMode(true),
+      new SmaRTIndicator(new ValueRTIndicator()),
+    ];
+    let expected = CLOSE_PRICES_LIST[0];
+
+    for (const close of CLOSE_PRICES_LIST) {
+      expected = (expected + close) / 2;
+      for (const sma of smas) {
+        expect(sma.update(close)).toBe(expected);
+      }
+    }
   });
 });

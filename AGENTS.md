@@ -114,7 +114,7 @@ packages/
 
 - **@qtsurfer/indicators** — Real-time streaming indicator implementations ported from `qtsurfer-engine-indicators`:
   - `core/` — Base classes: `RTIndicator` interface, `IndicatorMeta` and `DisplayHint` (what an indicator says about itself), `AbstractRTIndicator`, `AbstractIncrementalRTIndicator`, `AbstractDecorableRTIndicator`, `AbstractDecorableIncrementalRTIndicator`, `AbstractEmaRTIndicator`, `AbstractWindowSeriesRTIndicator`
-  - `averages/` — `EmaRTIndicator`, `MmaRTIndicator`, `SmaRTIndicator` (discrete + moving modes), `WmaRTIndicator`, `WmaIncrementalRTIndicator` (O(1) incremental), `HmaRTIndicator`, `TemaRTIndicator`, `KamaRTIndicator`
+  - `averages/` — `EmaRTIndicator`, `MmaRTIndicator`, `SmaRTIndicator` (sliding by default, discrete block mode on request), `WmaRTIndicator`, `WmaIncrementalRTIndicator` (O(1) incremental), `HmaRTIndicator`, `TemaRTIndicator`, `KamaRTIndicator`
   - `numeric/` — `ValueRTIndicator`, `ConstantRTIndicator`, `ReadOnlyRTIndicator`, `SumRTIndicator`, `RoundRTIndicator`, `TransformRTIndicator`, `ClampRTIndicator`, `ClampPredicateRTIndicator`, `PredicateRTIndicator`, `ConditionRTIndicator`, `ConditionalRTIndicator`, `BiFunctionRTIndicator`
   - `statistics/` — `MovingAverage` (O(1) rolling), `VarianceRTIndicator`, `StandardDeviationRTIndicator`
   - `helpers/` — `PeriodCounterRTIndicator`, `GainRTIndicator`, `LossRTIndicator`, `MaxRTIndicator`, `MinRTIndicator`, `CountRTIndicator`, `RateChangeRTIndicator`, `PredicatePeriodCounterRTIndicator`, `PercentChangePeriodRTIndicator`, `VolatilityRTIndicator`, `PercentVolatilityRTIndicator`, `OnChangeRTIndicator`, `WindowTimeRTIndicator`

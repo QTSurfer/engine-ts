@@ -30,7 +30,6 @@ import {
   BiFunctionRTIndicator,
   ConditionalRTIndicator,
   // Statistics
-  MovingAverage,
   StandardDeviationRTIndicator,
 } from "../src/index";
 import { prices } from "./prices";
@@ -56,11 +55,11 @@ describe("EMA(20)", () => {
 });
 
 describe("SMA(20) discrete", () => {
-  bench("throughput", () => feed(new SmaRTIndicator(20)));
+  bench("throughput", () => feed(new SmaRTIndicator(20).withDiscreteMode(true)));
 });
 
 describe("SMA(20) moving", () => {
-  bench("throughput", () => feed(new SmaRTIndicator(20, MovingAverage.MOVING)));
+  bench("throughput", () => feed(new SmaRTIndicator(20)));
 });
 
 describe("MMA(20)", () => {
@@ -151,7 +150,7 @@ describe("Transform.abs(EMA(20))", () => {
 
 describe("BiFunction.plus(EMA(20), SMA(20))", () => {
   bench("throughput", () =>
-    feed(BiFunctionRTIndicator.plus(new EmaRTIndicator(20), new SmaRTIndicator(20, MovingAverage.MOVING))),
+    feed(BiFunctionRTIndicator.plus(new EmaRTIndicator(20), new SmaRTIndicator(20))),
   );
 });
 

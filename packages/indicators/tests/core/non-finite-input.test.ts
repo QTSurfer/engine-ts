@@ -46,9 +46,11 @@ describe("an incremental indicator", () => {
   });
 
   it("does not count a value it leaves out as a tick, so later periods do not shift", () => {
-    const sma = new SmaRTIndicator(3);
+    const sma = new SmaRTIndicator(3).withDiscreteMode(true);
     expect([1, 2, 3, NaN, 4, 5, 6, 7, 8, 9].map((v) => sma.update(v))).toEqual([1, 1, 2, 2, 2, 2, 5, 5, 5, 8]);
     expect(sma.isReady()).toBe(true);
+    const sliding = new SmaRTIndicator(3);
+    expect([1, 2, 3, NaN, 4, 5, 6, 7, 8, 9].map((v) => sliding.update(v))).toEqual([1, 1, 2, 2, 3, 4, 5, 6, 7, 8]);
   });
 });
 

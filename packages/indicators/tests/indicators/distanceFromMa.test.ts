@@ -14,9 +14,9 @@ import { InstrumentGroupRTIndicator } from "$group/InstrumentGroupRTIndicator";
 import type { RTIndicator } from "$core/RTIndicator";
 
 describe("DistanceFromMaRTIndicator", () => {
-  // SmaRTIndicator(3) in discrete mode:
+  // SmaRTIndicator(3):
   // update(10) => 10 (init)
-  // update(20) => 10 (retains prev until period ends)
+  // update(20) => 10 (holds the first value until the period is complete)
   // update(30) => 20 (period complete: (10+20+30)/3 = 20)
   // Distance = (close - ma) / ma
 

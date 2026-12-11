@@ -3,12 +3,22 @@ import type { RTIndicator } from "$core/RTIndicator";
 import { MovingAverage } from "$statistics/MovingAverage";
 
 /**
- * Simple Moving Average — supports discrete and moving modes.
+ * Simple Moving Average.
+ *
+ * With a period it is, by default, the sliding average of the last `periods` values, refreshed at every
+ * update (what TA-Lib's `sma` computes). Until the first period is complete it holds the first value.
+ *
+ * `withDiscreteMode(true)` selects the discrete (block) average instead: the average of each consecutive
+ * block of `periods` values, computed at the end of the block and held until the next one ends.
+ *
+ * Without a period there is no window and the mode makes no difference: each value is the mean of the
+ * previous value and the new input.
+ *
  * Port of com.wualabs.qtsurfer.engine.indicators.averages.SmaRTIndicator
  */
 export class SmaRTIndicator extends AbstractDecorableIncrementalRTIndicator {
   private sum = 0;
-  private _discreteMode = true;
+  private _discreteMode = false;
   private movingAverage: MovingAverage | null = null;
 
   constructor();
@@ -23,16 +33,22 @@ export class SmaRTIndicator extends AbstractDecorableIncrementalRTIndicator {
     } else {
       super(0);
     }
+    this.movingAverage = this.slidingWindow();
   }
 
+  /**
+   * Selects the averaging mode: `true` for the discrete (block) average, `false` (the default) for the
+   * sliding one. It starts the rolling window over, so call it before the first update.
+   */
   withDiscreteMode(discreteMode: boolean): this {
     this._discreteMode = discreteMode;
-    if (discreteMode) {
-      this.movingAverage = null;
-    } else {
-      this.movingAverage = new MovingAverage(this.periods);
-    }
+    this.movingAverage = this.slidingWindow();
     return this;
+  }
+
+  /** The rolling window of the sliding mode: there is none in discrete mode or without a period. */
+  private slidingWindow(): MovingAverage | null {
+    return this._discreteMode || !this.isPeriodic ? null : new MovingAverage(this.periods);
   }
 
   override reset(): void {

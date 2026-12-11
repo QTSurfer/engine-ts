@@ -7,6 +7,8 @@ import { RsiRTIndicator } from "./RsiRTIndicator";
 /**
  * Stochastic RSI RTIndicator.
  * StochRSI = 100 × (RSI - minRSI) / (maxRSI - minRSI)
+ * The RSI it ranks is Wilder's by default (`sma = false`); `sma = true` takes Cutler's RSI over sliding
+ * simple averages (see `RsiRTIndicator`).
  * Port of com.wualabs.qtsurfer.engine.indicators.StochasticRsiRTIndicator
  */
 export class StochasticRsiRTIndicator extends AbstractDecorableIncrementalRTIndicator {
@@ -26,7 +28,7 @@ export class StochasticRsiRTIndicator extends AbstractDecorableIncrementalRTIndi
     if (indicatorOrRsi instanceof RsiRTIndicator) {
       rsi = indicatorOrRsi;
     } else {
-      rsi = new RsiRTIndicator(periods, indicatorOrRsi ?? null, sma ?? true);
+      rsi = new RsiRTIndicator(periods, indicatorOrRsi ?? null, sma ?? false);
     }
     super(periods, rsi);
     this.maxRsi = new MaxRTIndicator(periods);

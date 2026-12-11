@@ -143,7 +143,7 @@ describe("InstrumentGroupRTIndicator", () => {
     it("distanceMa registers the percent distance from a moving average", () => {
       const { group, run } = setup();
       group.sma("ma", 3).distanceMa("dist", "ma");
-      // sma(3), discrete: 10, 10, 20 (the average only moves when a period closes)
+      // sma(3): 10, 10, 20 (it holds the first value until the first period is complete)
       // 100 * (close - ma) / ma:
       //   (10 - 10) / 10 = 0;  (20 - 10) / 10 = 1 -> 100;  (30 - 20) / 20 = 0.5 -> 50
       expect(run([10, 20, 30], "dist")).toEqual([0, 100, 50]);
@@ -231,7 +231,7 @@ describe("InstrumentGroupRTIndicator", () => {
     it("sma over another indicator averages that indicator", () => {
       const { group, run } = setup();
       group.gain("gain", "price").sma("smaGain", "gain", 2);
-      // gain 0, 2, 0, 4; sma(2) discrete: 0 (init); (0 + 2) / 2 = 1; 1 (period open); (0 + 4) / 2 = 2
+      // gain 0, 2, 0, 4; sma(2): 0 (init); (0 + 2) / 2 = 1; (2 + 0) / 2 = 1; (0 + 4) / 2 = 2
       expect(run([10, 12, 11, 15], "smaGain")).toEqual([0, 1, 1, 2]);
     });
 

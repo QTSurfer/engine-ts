@@ -7,9 +7,13 @@ import { LossRTIndicator } from "$helpers/LossRTIndicator";
 
 /**
  * RSI RTIndicator.
- * RSI = 100 - 100/(1+RS) where RS = avgGain/avgLoss. The averages are those of a simple moving average
- * by default (`sma = true`, Cutler's RSI: the block averages of `SmaRTIndicator`, refreshed at the end of
- * each period of `periods` ticks) or Wilder's smoothing (`sma = false`, what TA-Lib and ta4j compute).
+ * RSI = 100 - 100/(1+RS) where RS = avgGain/avgLoss. The averages are Wilder's smoothing by default
+ * (`sma = false`, what TA-Lib and ta4j compute). With `sma = true` they are simple moving averages
+ * (Cutler's RSI) in the default mode of `SmaRTIndicator`: the sliding average of the last `periods` gains
+ * and losses, refreshed at every update.
+ *
+ * Without a period there is nothing to smooth over (Wilder's factor is `1 / periods`), so whatever `sma`
+ * says each average is the mean of the previous average and the new gain or loss.
  *
  * When there is nothing to divide. The formula is undefined when the averages are both 0 (no gain and no
  * loss in the window: the price did not move) and Wilder does not say what to return. This indicator
@@ -25,10 +29,10 @@ import { LossRTIndicator } from "$helpers/LossRTIndicator";
  * from it:
  *
  * - a series that has never moved reads 0;
- * - with `sma = true`, a rise followed by a plateau reads 100 until the first whole period without a
- *   gain ends, and 0 from then on;
- * - with `sma = false`, the average gain only decays, never reaching 0 in practice, so the same plateau
- *   stays at 100.
+ * - with `sma = false`, the average gain only decays, never reaching 0 in practice, so a rise followed by
+ *   a plateau stays at 100;
+ * - with `sma = true`, the same plateau reads 100 while the window still holds a gain, and 0 once the
+ *   last one has left it, `periods` updates after it.
  *
  * In the cases above `getRelativeStrength()` holds the value that was returned (0 or 100), not a ratio.
  * The tests "no movement" pin all of this.
@@ -37,7 +41,12 @@ import { LossRTIndicator } from "$helpers/LossRTIndicator";
 export class RsiRTIndicator extends AbstractDecorableIncrementalRTIndicator {
   private readonly averageGainIndicator: RTIndicator;
   private readonly averageLossIndicator: RTIndicator;
+  /** Whether the averages are simple ones over a window of `periods` updates. */
+  private readonly slidingAverages: boolean;
   private relativeStrength = 0;
+  /** Updates since the last gain and since the last loss, counted up to `periods`. */
+  private updatesSinceGain = 0;
+  private updatesSinceLoss = 0;
 
   constructor();
   constructor(periods: number);
@@ -51,20 +60,24 @@ export class RsiRTIndicator extends AbstractDecorableIncrementalRTIndicator {
   ) {
     const p = periods ?? 0;
     let ind: RTIndicator | null = null;
-    let useSma = true;
+    let useSma = false;
 
     if (typeof indicatorOrSma === "boolean") {
       useSma = indicatorOrSma;
     } else if (indicatorOrSma != null) {
       ind = indicatorOrSma;
-      useSma = sma ?? true;
+      useSma = sma ?? false;
     } else {
-      useSma = sma ?? true;
+      useSma = sma ?? false;
     }
 
     super(p, ind);
 
-    if (useSma) {
+    this.slidingAverages = useSma && this.isPeriodic;
+
+    if (useSma || !this.isPeriodic) {
+      // The one place that decides which simple average Cutler's RSI uses: SmaRTIndicator's default
+      // mode, the sliding window.
       this.averageGainIndicator = new SmaRTIndicator(p, new GainRTIndicator());
       this.averageLossIndicator = new SmaRTIndicator(p, new LossRTIndicator());
     } else {
@@ -76,6 +89,8 @@ export class RsiRTIndicator extends AbstractDecorableIncrementalRTIndicator {
   override reset(): void {
     super.reset();
     this.relativeStrength = 0;
+    this.updatesSinceGain = 0;
+    this.updatesSinceLoss = 0;
     this.averageGainIndicator.reset();
     this.averageLossIndicator.reset();
   }
@@ -95,8 +110,17 @@ export class RsiRTIndicator extends AbstractDecorableIncrementalRTIndicator {
   }
 
   protected override nextValue(prevValue: number, newValue: number): number {
-    const averageGain = this.averageGainIndicator.update(newValue);
-    const averageLoss = this.averageLossIndicator.update(newValue);
+    let averageGain = this.averageGainIndicator.update(newValue);
+    let averageLoss = this.averageLossIndicator.update(newValue);
+    if (this.slidingAverages) {
+      // A sliding average is a running sum, which can keep a rounding residue of either sign after the
+      // values behind it have left the window. An average over a window with no gain (or loss) is 0, and
+      // no average is negative.
+      this.updatesSinceGain = newValue > prevValue ? 0 : Math.min(this.updatesSinceGain + 1, this.periods);
+      this.updatesSinceLoss = newValue < prevValue ? 0 : Math.min(this.updatesSinceLoss + 1, this.periods);
+      averageGain = this.updatesSinceGain === this.periods ? 0 : Math.max(0, averageGain);
+      averageLoss = this.updatesSinceLoss === this.periods ? 0 : Math.max(0, averageLoss);
+    }
     if (averageLoss === 0) {
       if (averageGain === 0) {
         return (this.relativeStrength = 0);

@@ -13,10 +13,10 @@ All indicators implement the `RTIndicator` interface and produce identical numer
 | Category | Class | Description |
 |---|---|---|
 | Averages | `EmaRTIndicator` | Exponential Moving Average |
-| | `SmaRTIndicator` | Simple Moving Average (discrete/continuous mode) |
+| | `SmaRTIndicator` | Simple Moving Average (sliding; discrete block mode on request) |
 | | `MmaRTIndicator` | Modified Moving Average |
 | | `WmaRTIndicator` | Weighted Moving Average |
-| Oscillators | `RsiRTIndicator` | Relative Strength Index |
+| Oscillators | `RsiRTIndicator` | Relative Strength Index (Wilder's averages by default) |
 | Bands | `BollingerBandsRTIndicator` | Bollinger Bands (middle, upper, lower) |
 | Bands | `BollingerPercentBRTIndicator` | Bollinger %B: where the price sits between the lower (0) and upper (1) band |
 | Numeric | `ValueRTIndicator` | Stores a single value |
