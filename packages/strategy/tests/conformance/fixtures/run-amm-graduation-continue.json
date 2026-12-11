@@ -1,0 +1,169 @@
+{
+  "name": "run-amm-graduation-continue",
+  "tier": "run",
+  "description": "The same bars with graduation continue: once the token has graduated the exit is priced as a PumpSwap pool, whose reserves differ from the curve's at the same price, and it fills.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "SOL",
+      "amount": "1"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "QUOTE",
+    "percentAmountToLock": null,
+    "slippage": null,
+    "emulator": {
+      "kind": "amm",
+      "params": {
+        "pool": "pumpCurve",
+        "graduation": "continue",
+        "barPrice": "spot"
+      }
+    }
+  },
+  "bars": [
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "0.0000003",
+      "high": "0.0000003",
+      "low": "0.0000003",
+      "close": "0.0000003",
+      "volume": "1000000",
+      "quoteVolume": "0.3"
+    },
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "0.0000003",
+      "high": "0.0000003",
+      "low": "0.0000003",
+      "close": "0.0000003",
+      "volume": "1000000",
+      "quoteVolume": "0.3"
+    },
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "0.0000003",
+      "high": "0.0000003",
+      "low": "0.0000003",
+      "close": "0.0000003",
+      "volume": "1000000",
+      "quoteVolume": "0.3"
+    },
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "0.0000003",
+      "high": "0.00000045",
+      "low": "0.0000003",
+      "close": "0.00000035",
+      "volume": "40000000",
+      "quoteVolume": "14"
+    },
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "0.00000035",
+      "high": "0.00000035",
+      "low": "0.00000035",
+      "close": "0.00000035",
+      "volume": "1000000",
+      "quoteVolume": "0.35"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 1,
+      "timestamp": "2026-01-01T00:02:00Z",
+      "instrument": "TOKEN/SOL",
+      "side": "buy",
+      "orderKind": "market",
+      "price": "0.0000003",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 3,
+      "timestamp": "2026-01-01T00:04:00Z",
+      "instrument": "TOKEN/SOL",
+      "side": "sell",
+      "orderKind": "market",
+      "price": "0.00000035",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:03:00Z",
+          "barIndex": 2,
+          "signalBarIndex": 1,
+          "instrument": "TOKEN/SOL",
+          "side": "buy",
+          "price": "0.0000003030151089563251925878371079945585",
+          "base": "3259406.391047",
+          "quote": "0.9876493827160493827160493827160495121991177495",
+          "fee": "0.01235061728395061728395061728395061890248897186875",
+          "feeAsset": "SOL"
+        },
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "barIndex": 4,
+          "signalBarIndex": 3,
+          "instrument": "TOKEN/SOL",
+          "side": "sell",
+          "price": "0.0000003449834433314718803235668140483782",
+          "base": "3259406.391047",
+          "quote": "1.1244412400000000000000000000000001285253499754",
+          "fee": "0.0140605155000000000000000000000000016065668746925",
+          "feeAsset": "SOL"
+        }
+      ],
+      "refusals": [],
+      "feesByAsset": {
+        "SOL": "0.02641113278395061728395061728395062050905584656125"
+      },
+      "yields": [
+        {
+          "timestamp": "2026-01-01T00:04:00Z",
+          "instrument": "TOKEN/SOL",
+          "currency": "SOL",
+          "input": "0.9876493827160493827160493827160495121991177495",
+          "output": "1.0980301072160493827160493827160496391179008502075",
+          "yield": "0.1103807245000000000000000000000001269187831007075",
+          "yieldPercent": "11.18"
+        }
+      ],
+      "finalEquity": "1.1103807245000000000000000000000001269187831007075",
+      "emulator": {
+        "kind": "amm",
+        "params": {
+          "pool": "pumpCurve",
+          "decimals": "6",
+          "totalSupply": "1000000000",
+          "curveFeeBps": "125",
+          "graduation": "continue",
+          "feeTiers": "0:125,420:120,1470:115,2460:110,3440:105,4420:100,9820:95,14740:90,19650:85,24560:80,29470:75,34380:70,39300:65,44210:60,49120:55,54030:53,58940:50,63860:48,68770:45,73681:43,78590:40,83500:38,88400:35,93330:33,98240:30",
+          "poolK": "17584505288.4795",
+          "virtualQuote": "17.584505288",
+          "networkFee": "0.000005",
+          "landing": "worstOfNext",
+          "barPrice": "spot"
+        }
+      }
+    }
+  }
+}

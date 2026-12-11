@@ -7,6 +7,7 @@ import { SellSignal } from "../../src/event/signal/SellSignal";
 import type { StrategyYield } from "../../src/event/yield/StrategyYield";
 import { OrderKind } from "../../src/event/signal/MarketHintSignal";
 import type { ExecutionResult } from "../../src/execution/ExecutionResult";
+import type { IgnoredReason } from "../../src/execution/SessionOutput";
 import { BacktestExecutionPipeline } from "../../src/execution/BacktestExecutionPipeline";
 import { ExecutionStatus } from "../../src/execution/ExecutionStatus";
 import type { BacktestConfig } from "../../src/execution/BacktestConfig";
@@ -249,24 +250,23 @@ describe("BacktestExecutionPipeline — order routing edge cases", () => {
     expect(buys).toHaveLength(1);
   });
 
-  it("processes a queued limit buy followed by a queued limit sell in order", () => {
+  it("drops a limit sell sent while only a limit buy is queued", () => {
     const yields: StrategyYield[] = [];
-    const strategy = new TestStrategy();
-    const pipeline = new BacktestExecutionPipeline(strategy, config, {
+    const ignored: IgnoredReason[] = [];
+    const pipeline = new BacktestExecutionPipeline(new TestStrategy(), config, {
       onFilledBuy() {},
       onFilledSell() {},
       onYield(y) { yields.push(y); },
+      onIgnored(_signal, reason) { ignored.push(reason); },
     });
 
-    // One last price can only satisfy both limits when they coincide.
     pipeline.handle(new BuySignal("T", "BTC/USDT", 100).setOrderKind(OrderKind.limit));
     pipeline.handle(new SellSignal("T", "BTC/USDT", 100).setOrderKind(OrderKind.limit));
+    expect(ignored).toEqual(["no-position"]);
 
-    // Single tick that reaches both sides — buy fills first (FIFO),
-    // then sell sees a position to close.
     pipeline.onTicker(bar({ last: 100 }));
-    expect(yields).toHaveLength(1);
-    expect(pipeline.getStatus()).toBe(ExecutionStatus.IDLE);
+    expect(yields).toHaveLength(0);
+    expect(pipeline.getStatus()).toBe(ExecutionStatus.EXECUTING);
   });
 });
 
@@ -346,15 +346,13 @@ describe("BacktestExecutionPipeline — stop-loss attached to a filled buy", () 
 
   it("is cancelled when another queued order closes the position on the same tick", () => {
     const { pipeline, sells } = setup();
-    pipeline.handle(new BuySignal("T", "BTC/USDT", 100));
-    // The trailing sell comes first in the queue, the stop after it; only the
-    // trailing sell fires (94 <= 95) — the stop at 80 does not.
+    // The stop the entry attached is queued first and does not fire; the trailing sell does (94 <= 95)
+    pipeline.handle(new BuySignal("T", "BTC/USDT", 100).setStopPrice(80));
     pipeline.handle(
       new SellSignal("T", "BTC/USDT", 100)
         .setOrderKind(OrderKind.stopTrailing)
         .setTrailPercent(5),
     );
-    pipeline.handle(new SellSignal("T", "BTC/USDT", 80).setOrderKind(OrderKind.stop));
     pipeline.onTicker(bar({ last: 94 }));
     expect(sells).toHaveLength(1);
     expect(pipeline.getStatus()).toBe(ExecutionStatus.IDLE);

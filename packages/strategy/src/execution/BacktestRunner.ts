@@ -4,7 +4,7 @@ import type { MarketHintSignal } from "$signal/MarketHintSignal";
 import { MarketHintKind } from "$signal/MarketHintSignal";
 import { SystemSignal } from "../event/signal/SystemSignal";
 import type { StrategyYield } from "$yield/StrategyYield";
-import { leftOpenAtEnd } from "../StrategyNotice";
+import { leftOpenAtEnd, ordersRefused } from "../StrategyNotice";
 import type { AbstractKlineStrategy } from "../AbstractKlineStrategy";
 import type { AbstractSubscriptionStrategy } from "../AbstractSubscriptionStrategy";
 import type { AbstractTickerStrategy } from "../AbstractTickerStrategy";
@@ -14,6 +14,7 @@ import type { BacktestConfig } from "./BacktestConfig";
 import type { EmulatorSpec } from "./emulator/EmulatorSpec";
 import { BacktestExecutionPipeline } from "./BacktestExecutionPipeline";
 import { describeLeftOpen, isEmptyLeftOpen, type LeftOpen } from "./LeftOpen";
+import { describeRefusedOrders, type RefusedOrders } from "./RefusedOrders";
 import type { EquityPoint, RunOptions, SessionOutput } from "./SessionOutput";
 import { SessionRecorder } from "./SessionRecorder";
 import { YieldMetrics, type YieldMetricsSnapshot } from "./YieldMetrics";
@@ -59,6 +60,12 @@ export interface BacktestResult {
    * Empty for a run that ended flat with nothing resting.
    */
   leftOpen: LeftOpen;
+  /**
+   * The orders the simulated venue refused, by reason; empty when none was. Only an emulator whose
+   * venue refuses orders, or a slippage model that throws `OrderRefusedError`, fills it. The same
+   * is raised as a `strategy.orders-refused` notice on the strategy.
+   */
+  refusedOrders: RefusedOrders;
 }
 
 /**
@@ -151,7 +158,7 @@ export class BacktestRunner {
         metrics.addYield(y);
         recorder.yield(y);
       },
-    });
+    }, type);
 
     // Wire strategy signals to the pipeline
     const unsubSignal = strategy.onSignal((signal) => {
@@ -247,6 +254,10 @@ export class BacktestRunner {
         const ordersResting = leftOpen.instruments.some((entry) => entry.restingOrders.length > 0);
         strategy.reportNotice(leftOpenAtEnd(describeLeftOpen(leftOpen), ordersResting));
       }
+      const refusedOrders = pipeline.refusedOrders();
+      if (refusedOrders.byReason.length > 0) {
+        strategy.reportNotice(ordersRefused(describeRefusedOrders(refusedOrders)));
+      }
       return {
         ...(emulator === undefined ? {} : { emulator }),
         yields,
@@ -257,6 +268,7 @@ export class BacktestRunner {
         feesByAsset: pipeline.getFeesByAsset(),
         session: recorder.finish(anchor, snapshot.equityPoints),
         leftOpen,
+        refusedOrders,
       };
     } finally {
       // Cleanup

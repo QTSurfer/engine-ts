@@ -1,0 +1,156 @@
+{
+  "name": "run-amm-graduation-refuse",
+  "tier": "run",
+  "description": "A bar whose high passes the curve's end price makes the token graduated for the rest of the run, even though it closes back under that price, so with graduation refuse the exit is refused and the position stays open.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "SOL",
+      "amount": "1"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "QUOTE",
+    "percentAmountToLock": null,
+    "slippage": null,
+    "emulator": {
+      "kind": "amm",
+      "params": {
+        "pool": "pumpCurve",
+        "graduation": "refuse",
+        "barPrice": "spot"
+      }
+    }
+  },
+  "bars": [
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "0.0000003",
+      "high": "0.0000003",
+      "low": "0.0000003",
+      "close": "0.0000003",
+      "volume": "1000000",
+      "quoteVolume": "0.3"
+    },
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "0.0000003",
+      "high": "0.0000003",
+      "low": "0.0000003",
+      "close": "0.0000003",
+      "volume": "1000000",
+      "quoteVolume": "0.3"
+    },
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "0.0000003",
+      "high": "0.0000003",
+      "low": "0.0000003",
+      "close": "0.0000003",
+      "volume": "1000000",
+      "quoteVolume": "0.3"
+    },
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "0.0000003",
+      "high": "0.00000045",
+      "low": "0.0000003",
+      "close": "0.00000035",
+      "volume": "40000000",
+      "quoteVolume": "14"
+    },
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "0.00000035",
+      "high": "0.00000035",
+      "low": "0.00000035",
+      "close": "0.00000035",
+      "volume": "1000000",
+      "quoteVolume": "0.35"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 1,
+      "timestamp": "2026-01-01T00:02:00Z",
+      "instrument": "TOKEN/SOL",
+      "side": "buy",
+      "orderKind": "market",
+      "price": "0.0000003",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 3,
+      "timestamp": "2026-01-01T00:04:00Z",
+      "instrument": "TOKEN/SOL",
+      "side": "sell",
+      "orderKind": "market",
+      "price": "0.00000035",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:03:00Z",
+          "barIndex": 2,
+          "signalBarIndex": 1,
+          "instrument": "TOKEN/SOL",
+          "side": "buy",
+          "price": "0.0000003030151089563251925878371079945585",
+          "base": "3259406.391047",
+          "quote": "0.9876493827160493827160493827160495121991177495",
+          "fee": "0.01235061728395061728395061728395061890248897186875",
+          "feeAsset": "SOL"
+        }
+      ],
+      "refusals": [
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "barIndex": 4,
+          "signalBarIndex": 3,
+          "instrument": "TOKEN/SOL",
+          "side": "sell",
+          "reasonCode": "VENUE_REJECTED",
+          "reason": "the bonding curve is complete (graduated at 0.0000004108801681171847088245802072168632 quote per token), and the order is refused; graduation=continue prices it on PumpSwap",
+          "fee": "0.000005",
+          "feeAsset": "SOL"
+        }
+      ],
+      "feesByAsset": {
+        "SOL": "0.01235561728395061728395061728395061890248897186875"
+      },
+      "yields": [],
+      "finalEquity": "1",
+      "emulator": {
+        "kind": "amm",
+        "params": {
+          "pool": "pumpCurve",
+          "decimals": "6",
+          "totalSupply": "1000000000",
+          "curveFeeBps": "125",
+          "graduation": "refuse",
+          "networkFee": "0.000005",
+          "landing": "worstOfNext",
+          "barPrice": "spot"
+        }
+      }
+    }
+  }
+}

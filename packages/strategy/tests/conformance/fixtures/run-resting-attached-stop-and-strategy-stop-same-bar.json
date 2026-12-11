@@ -1,0 +1,127 @@
+{
+  "name": "run-resting-attached-stop-and-strategy-stop-same-bar",
+  "tier": "run",
+  "description": "The stop the entry attached and a stop sell of the strategy cross on one bar: the attached stop fills.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "USDT",
+      "amount": "10000"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "RECEIVED",
+    "percentAmountToLock": null,
+    "slippage": null
+  },
+  "bars": [
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "79",
+      "close": "80",
+      "volume": "100",
+      "quoteVolume": "8000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "80",
+      "high": "81",
+      "low": "79",
+      "close": "80",
+      "volume": "100",
+      "quoteVolume": "8000"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 0,
+      "timestamp": "2026-01-01T00:01:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "market",
+      "price": "100",
+      "sizePercent": null,
+      "stopPrice": "90"
+    },
+    {
+      "barIndex": 1,
+      "timestamp": "2026-01-01T00:02:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "orderKind": "stop",
+      "price": "95",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:01:00Z",
+          "barIndex": 0,
+          "signalBarIndex": 0,
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "100",
+          "base": "100",
+          "quote": "10000",
+          "fee": "0.1",
+          "feeAsset": "AAA"
+        }
+      ],
+      "refusals": [],
+      "feesByAsset": {
+        "AAA": "0.1",
+        "USDT": "8.991"
+      },
+      "yields": [
+        {
+          "timestamp": "2026-01-01T00:02:00Z",
+          "instrument": "AAA/USDT",
+          "currency": "USDT",
+          "input": "10000",
+          "output": "8982.009",
+          "yield": "-1017.991",
+          "yieldPercent": "-10.18"
+        }
+      ],
+      "finalEquity": "8982.009"
+    }
+  },
+  "attachedStopFills": [
+    2
+  ]
+}

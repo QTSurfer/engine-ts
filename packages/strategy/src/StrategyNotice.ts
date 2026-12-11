@@ -33,3 +33,26 @@ export function leftOpenAtEnd(leftOpen: string, ordersResting: boolean): Strateg
       " what they would have made or cost",
   };
 }
+
+/**
+ * Raised once, as a `WARN`, when the simulated venue refused orders during a replay: a swap past the
+ * slippage accepted, a sale the pool cannot pay, a graduated token. The run counts them in
+ * `refusedOrders`.
+ */
+export const ORDERS_REFUSED = "strategy.orders-refused";
+
+/**
+ * Builds the {@link ORDERS_REFUSED} notice.
+ *
+ * @param refused what was refused, as a sentence (see `describeRefusedOrders`)
+ */
+export function ordersRefused(refused: string): StrategyNotice {
+  return {
+    level: "WARN",
+    code: ORDERS_REFUSED,
+    message:
+      `the simulated venue refused orders during the replay: ${refused}. A refused order trades nothing,` +
+      " so a result with no trade, or with a position that was not closed, may be the venue's" +
+      " doing and not the strategy's choice",
+  };
+}

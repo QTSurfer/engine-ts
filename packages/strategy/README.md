@@ -127,7 +127,7 @@ Both run in order with `update`, and a signal emitted from either is handled lik
 
 A strategy that has finished with a source can ask the platform to detach it, with `detach(...)` (protected, like `emitBuy`): `detach(instrument)` asks for the source that reads that instrument (from a window listener, which is a closure of the strategy, `this.detach(indicators.instrument)` asks for the source of the listener's own instrument), and `detach(context)`, for use from `onAttach` and `onDetach`, for the attachment the context describes, named by its id. Each emits a `SystemSignal` (event type `System`, action `DETACH`, with the optional `attachment` id and `reason`). It is a signal for the platform that hosts the run, not an order: an execution pipeline ignores it, and a host that has no source to detach does nothing with it. The platform applies it at the next event of its stream, so the strategy goes on receiving events until then. A backtest applies it from the next data point (asked from `onAttach`, from the first one): the strategy is given no more of a detached instrument and it is not counted in `totalTicks`, while the other instruments go on. A detach ends what the strategy is given, and nothing else: an order that is already at the simulated venue (a limit, a stop or a trailing stop that rests there, a market order the fill policy lands on a later data point) and the stop an entry attached still land, as a swap that is already sent lands. So the venue is shown the instrument's data points for as long as something is pending for it, and once nothing is, nobody is. When the strategy detaches the attachment of the run (`detach(context)`, whose id is `"backtest"`) or every instrument of the data, the run ends as soon as nothing is pending on any instrument, and `onDetach` is called once with the reason `STRATEGY` instead of `OWNER`; the metrics still span the whole data.
 
-A run invents no fill for what is still open when it ends. `BacktestResult.leftOpen` lists, per instrument in symbol order, the position still held (side, amount net of fees paid in base, average entry price, number of entries) and the orders still resting (side, kind, level, trail, and the amount of a sell; a buy is sized when it fills). The stop an entry attached (its `stopPrice`) is listed as an order too, next to the position it protects. It is read after `onDetach` has run, so an exit that hook places is part of it, and it is empty for a run that ended flat with nothing resting. `describeLeftOpen(leftOpen)` writes it as a sentence. A host calls `setSourceDetaching(true)` around `onDetach`, and while it is set `detach(...)` emits nothing, so a strategy may call it from `onDetach` safely. `StrategyContext.REASON_STRATEGY` is the detach reason for an attachment the strategy itself ended.
+A run invents no fill for what is still open when it ends. `BacktestResult.leftOpen` lists, per instrument in symbol order, the position still held (side, amount net of fees paid in base, average entry price, number of entries) and the orders still resting (side, kind, level, trail and amount: for a buy, the base the cash it took buys at its signal's price). The stop an entry attached (its `stopPrice`) is listed as an order too, next to the position it protects. It is read after `onDetach` has run, so an exit that hook places is part of it, and it is empty for a run that ended flat with nothing resting. `describeLeftOpen(leftOpen)` writes it as a sentence. A host calls `setSourceDetaching(true)` around `onDetach`, and while it is set `detach(...)` emits nothing, so a strategy may call it from `onDetach` safely. `StrategyContext.REASON_STRATEGY` is the detach reason for an attachment the strategy itself ended.
 
 ### Notices
 
@@ -139,7 +139,7 @@ for (const notice of strategy.getNotices()) {
 }
 ```
 
-Each has a `level` (`NOTICE`, `WARN` or `ERROR`), a `code` that code can switch on and a `message` for a person. The strategy's own come first, then those of its indicator groups, instrument by instrument. A backtest raises `strategy.left-open-at-end` when it ends with something in `leftOpen`: `WARN` if an order was left resting, `NOTICE` if only positions are open. `indicator.bar-data-on-ticker-path` comes from an indicator that needs per-bar data and is fed from tickers. A strategy may add its own with `raiseNotice(...)`. One notice of each code is kept (for an indicator's, one per code, indicator and instrument), the first raised, also across runs of the same instance, so build a new strategy for each run.
+Each has a `level` (`NOTICE`, `WARN` or `ERROR`), a `code` that code can switch on and a `message` for a person. The strategy's own come first, then those of its indicator groups, instrument by instrument. A backtest raises `strategy.left-open-at-end` when it ends with something in `leftOpen`: `WARN` if an order was left resting, `NOTICE` if only positions are open. It raises `strategy.orders-refused` (`WARN`) when the simulated venue refused an order. `indicator.bar-data-on-ticker-path` comes from an indicator that needs per-bar data and is fed from tickers. A strategy may add its own with `raiseNotice(...)`. One notice of each code is kept (for an indicator's, one per code, indicator and instrument), the first raised, also across runs of the same instance, so build a new strategy for each run.
 
 ### Backtesting
 
@@ -181,7 +181,7 @@ result.session.indicators;  // [] unless recordIndicators asked for them
 ```
 
 - **`markers`**: one per `BuySignal` and `SellSignal` (`BUY @ 100`, `SELL stop @ 90`, with `orderKind`) and one `info` marker per info signal, with its key/value data as `text` and as a plain `data` object and `price` when the signal carries one. The per-tick indicator snapshot a strategy with `enableIndicatorsSignals` emits is left out. The stop a filled entry attaches (`setStopPrice`) is the pipeline's own order, so it has no marker; its fill is in `fills`.
-- **`markers[].ignored`**: a marker marks what the strategy *emitted*, and the emulator does not act on every signal: a sell of an instrument with no open position, a second buy of one that has it, a buy with no funds left. The marker of a signal the pipeline dropped without a fill carries `ignored: { reason }`; every other marker has no `ignored` key. The `reason` (type `IgnoredReason`) is `already-long` (a buy of an instrument that holds a position, in `LONG`: in `LONG_MULTI` it adds to it), `no-position` (a sell of an instrument with nothing to sell), `no-funds` (a buy with no balance left), `zero-size` (a buy or a sell that works out to nothing, `buyPercent` or `sellPercent` at 0), `invalid-order` (a trailing stop with neither a percent nor a distance above zero) or `cancelled` (a queued `stop` order of the strategy, removed when the position closed). A queued order (limit, stop, a market order the fill policy defers) is flagged when it resolves into one of those states, not when it is sent; one still queued when the run ends is not flagged. Info markers are never flagged. To draw what the emulator did, leave out the flagged markers: the buy and sell markers that remain match the fills one to one, except the exit fills of the protective stops an entry attached, which have no marker.
+- **`markers[].ignored`**: a marker marks what the strategy *emitted*, and the emulator does not act on every signal: a sell of an instrument with no open position, a second buy of one that has it, a buy with no funds left. The marker of a signal the pipeline dropped without a fill carries `ignored: { reason }`; every other marker has no `ignored` key. The `reason` (type `IgnoredReason`) is `already-long` (a buy of an instrument that holds a position, in `LONG`: in `LONG_MULTI` it adds to it), `no-position` (a sell of an instrument with nothing to sell), `no-funds` (a buy with no balance left), `zero-size` (a buy or a sell that works out to nothing, `buyPercent` or `sellPercent` at 0), `invalid-order` (a trailing stop with neither a percent nor a distance above zero), `cancelled` (a queued order of the strategy's, withdrawn because a later one took its place or its position closed) or `venue-refused` (the venue of the emulator took the order and said no, see [The amm emulator](#the-amm-emulator)). A signal is judged when it is sent, so a queued order is flagged at once if there is nothing it can act on, and later only if it is withdrawn or refused; one still queued when the run ends is not flagged. Info markers are never flagged. To draw what the emulator did, leave out the flagged markers: the buy and sell markers that remain match the fills one to one, except the exit fills of the protective stops an entry attached, which have no marker.
 - **`equity`**: the first point is at the time of the first data point replayed, at `initialFunding`; then one point per closed trade, at the time of that trade's exit fill (so the times only move forward), at `initialFunding` plus the cumulative PnL. No data gives `[]`. `result.metrics.equityCurve` is unchanged, and `result.metrics.equityPoints` holds the same running equity with the timestamps, without the first point.
 - **`fills`**: `timestamp` is the data time of the point the fill resolved on, so a limit order that waited shows the time it filled, not the time it was sent. `fee` is in `feeAsset`: the base asset for a buy under `FeeLeg.RECEIVED`, the quote currency otherwise. `orderKind` is the kind of the order that filled: `market`, `limit`, `stop` or `stopTrailing`, a protective stop included.
 - **`trades`**: built from the entry fills, the exit fills and the yield: one trade per closed position, however many entries and sells it had (see [Scaling in](#scaling-in)).
@@ -250,7 +250,7 @@ The `BacktestExecutionPipeline` implements a synchronous LONG state machine (in 
 | `IDLE` | Enter position at signal price → `EXECUTING` | Ignored |
 | `EXECUTING` | Ignored (`LONG_MULTI`: adds an entry) | Unwind (`LONG_MULTI`: a share of the position), emit the yield when the position closes → `EXECUTING` / `IDLE` |
 
-Each instrument has its own position and its own state: a signal, a queued order and a stop act on their instrument's position, and a queued order resolves only against the data points of its instrument. The funds are one balance for the run. An entry made while any position is open takes its share of the run's funds (the initial funding plus what closed positions made), never more than the open positions have not spent, so an all-in position leaves nothing for another instrument (`no-funds`) and `buyPercent: 50` gives two instruments half of the funds each.
+Each instrument has its own position and its own state: a signal, a queued order and a stop act on their instrument's position, and a queued order resolves only against the data points of its instrument. The funds are one balance for the run. An entry made while any position is open takes its share of the run's funds (the initial funding plus what closed positions made), never more than the open positions and the queued buys have not taken, so an all-in position leaves nothing for another instrument (`no-funds`) and `buyPercent: 50` gives two instruments half of the funds each.
 
 With the legacy config shape (`initialFunding`, `feeRate`, `currency`), the pipeline fills immediately at `signal.price`, spends 100% of the balance on buy, closes 100% of the position on sell, and charges `grossAmount * feeRate` on sell only.
 
@@ -283,10 +283,10 @@ const result = BacktestRunner.run(strategy, tickers, {
 
 A strategy that calls `setMultiEntryEnabled(true)` (or `setExecutionMode(ExecutionMode.LONG_MULTI)`) can build a position in steps, as the Java engine's multi-entry pipeline does:
 
-- **Every buy while long adds an entry** to its instrument's position, instead of being dropped as `already-long`. With no position open the entry spends `buyPercent` of the cash; each further one spends `buyPercent` of the funds the run has (the initial funding plus what the positions closed so far made, which is how the Java engine sizes a backtest's entries), and never more than the entries of the open positions have not locked (the funds less what they cost, fees included). What a partial sell brings back is not funds again until the position closes. With `buyPercent: 25` every entry is a quarter of the funds, and a share of 100 spends everything that is left. A buy with nothing left is dropped as `no-funds`.
+- **Every buy while long adds an entry** to its instrument's position, instead of being dropped as `already-long`. With no position open the entry spends `buyPercent` of the cash; each further one spends `buyPercent` of the funds the run has (the initial funding plus what the positions closed so far made, which is how the Java engine sizes a backtest's entries), and never more than the open and queued entries have not locked (the funds less what they cost or took, fees included). What a partial sell brings back is not funds again until the position closes. With `buyPercent: 25` every entry is a quarter of the funds, and a share of 100 spends everything that is left. A buy with nothing left is dropped as `no-funds`.
 - **Each buy can ask for its own size** with `setSizePercent`, which replaces `buyPercent` for that signal: `10`, then `20`, then `100` buys a tenth of the funds, a fifth, and everything that is left. A size of 0 buys nothing (`zero-size`).
 - **Or a share of the most it can take** with `setMaxPercent`: it takes that share of what the run allows an entry. With the default `buyPercent` that is all that is left unlocked, so `10`, `20`, then `100` buys a tenth of the 1000, a fifth of the 900 that is left, and all of the 720 that is left; with `buyPercent: 50` the most is half of the funds (500) whatever is left, a ceiling that a share of 100 never passes.
-- **A sell sells `sellPercent` percent of what the position holds** (100 by default, which closes it; 0 is dropped as `zero-size`). A partial sell leaves the rest open, with its stops.
+- **A sell sells `sellPercent` percent of what the position holds** (100 by default, which closes it; 0 is dropped as `zero-size`). A partial sell leaves the rest open, with its stop.
 - **The protective stop** an entry asks for with `setStopPrice` is re-placed for the whole position when a later entry asks for one; a later entry that asks for none leaves the stop that is there covering all of it.
 - **One yield, one trade, when the position closes**: what every sell brought in less what every entry cost. In `session.trades` the trade enters at the average price of its entries, at the time of the first one, and leaves at the average price of its exits, at the time of the last; `baseAmount` is the total sold. The fills of every entry and exit are all in `session.fills`.
 
@@ -328,7 +328,7 @@ const result = BacktestRunner.run(strategy, tickers, {
 | `FixedBpsSlippage(bps)` | Adverse slippage in basis points, independent of the bar. |
 | `BarRangeSlippage(bias)` | Interpolates between signal price (`bias=0`) and adverse bar extreme (`bias=1`). Requires the pipeline to see each ticker. |
 
-The pipeline classifies every fill as **maker** (passive — limit orders that got their price) or **taker** (aggressive — market orders, triggered stops, triggered trailing stops). The liquidity role is exposed on `FeeContext.liquidity` so custom `FeeModel` implementations can route fees accordingly, and it is also what drives the slippage bypass for limit fills.
+The pipeline classifies every fill as **maker** (passive — limit orders that got their price) or **taker** (aggressive — market orders, triggered stops, triggered trailing stops). The liquidity role is exposed on `FeeContext.liquidity` so custom `FeeModel` implementations can route fees accordingly.
 
 Custom models implement a single method:
 
@@ -342,6 +342,8 @@ const slippageModel: SlippageModel = {
 ```
 
 Slippage models that depend on the current bar (high/low, volume, …) need the pipeline to know which bar is active. `BacktestRunner` already wires this up — it calls `pipeline.onTicker(ticker)` before each `strategy.update(ticker)` so any signal emitted during that update resolves its fill with the correct bar context. When driving the pipeline manually, call `onTicker` yourself.
+
+A `SlippageModel` may also price a buy from what it spends, as a swap does: with `buyExactIn(ctx)` it returns the base that `ctx.quoteBudget` buys, the fill's price is the budget over it, and `adjust` is then called for sells only. Either method refuses an order by throwing an `OrderRefusedError`.
 
 ### Fill policies — removing look-ahead bias
 
@@ -390,9 +392,42 @@ const result = BacktestRunner.run(strategy, tickers, {
 | `kind` | Parameters | What it does |
 |--------|------------|--------------|
 | `classic` | `feeModel` (`fixed`, default, or `makerTaker`); `buyFeeRate`, `sellFeeRate` (with `fixed`: the run's rates when left out); `makerRate`, `takerRate` (with `makerTaker`: both required); `slippageBps` (default 0) | The simulation of a run without a spec, with its fee and slippage as parameters |
-| `auto` | `venue` (`cex` or `dex`, required); `protocol` (`pumpCurve` or `pumpSwap`, with `dex`); the rest go on to the kind picked | `cex` is `classic`. `dex` asks for `amm`, which this package does not have yet |
+| `auto` | `venue` (`cex` or `dex`, required); `protocol` (`pumpCurve` or `pumpSwap`, with `dex`); the rest go on to the kind picked | `cex` is `classic`. `dex` is `amm` on the pool of its `protocol` |
+| `amm` | `pool`, required, and those of [The amm emulator](#the-amm-emulator) | Orders traded against an on-chain pool: pump.fun's bonding curve, a PumpSwap pool or a constant-product pool |
 
-The models an emulator sets replace `feeModel`, `slippageModel` / `slippageBps` and `fillPolicy`; one it does not set keeps the run's. `classic` sets the fee and the slippage, so a `fillPolicy` of the run stays. `emulators.kinds()` and `emulators.parameters(kind)` list what can be asked for, for a form or an API.
+The models an emulator sets replace `feeModel`, `slippageModel` / `slippageBps` and `fillPolicy`; one it does not set keeps the run's. `classic` sets the fee and the slippage, so a `fillPolicy` of the run stays; `amm` sets all three. `emulators.kinds()` and `emulators.parameters(kind)` list what can be asked for, for a form or an API.
+
+#### The amm emulator
+
+A backtest has bars and no pool state, so `amm` rebuilds the pool from the price an order lands at and prices the swap against it in the integer arithmetic of the chain. The run's `feeLeg` must be `QUOTE`, since the pool's fees are paid in the quote asset.
+
+```ts
+const result = BacktestRunner.runKlines(strategy, bars, {
+  initialFunding: 1,
+  feeRate: 0,                     // the pool sets the fee
+  currency: "SOL",
+  feeLeg: FeeLeg.QUOTE,
+  emulator: { kind: "amm", params: { pool: "pumpCurve", maxSlippagePct: 5 } },
+});
+result.refusedOrders; // { byReason: [] } when the venue took every order
+```
+
+| Parameter | Default | Meaning |
+|-----------|---------|---------|
+| `pool` | required | `pumpCurve`, `pumpSwap` or `constantProduct` |
+| `decimals`, `totalSupply` | 6, 1e9 | The token. The price times the supply is the market cap that picks a PumpSwap fee tier |
+| `landing` | `worstOfNext` | Where a market order fills: `worstOfNext` (next bar's high for a buy, low for a sell), `nextOpen`, `nextClose` or `immediate`. A ticker fills at its ask or bid, else its last price |
+| `barPrice` | `average` | `average`: a bar's close is the average price of its last swap, so the pool's price after the bar is estimated. `spot`: the close is the pool's price |
+| `barVolume` | `quoteVolume` | With `barPrice: "average"`, the column that holds the quote moved: `quoteVolume`, `volume` or `none` |
+| `maxSlippagePct` | none | Refuses an order whose average price is this much worse than the signal's |
+| `networkFee` | 0.000005 | Fixed fee of each order, in the quote asset |
+| `curveFeeBps`, `graduation` | 125, `refuse` | `pumpCurve`: its fee, and whether a graduated token is refused or goes on (`continue`) as a PumpSwap pool |
+| `feeTiers`, `poolK`, `virtualQuote` | the program's | `pumpSwap`, and `pumpCurve` with `continue`. `feeTiers` is written `fromMarketCap:bps,...` |
+| `feeBps`, `baseReserve`, `quoteReserve` | 0, required, required | `constantProduct` |
+
+A buy spends what the entry locks: the network fee and the pool's fee come out of it and the rest buys tokens, in the number the pool gives. The venue refuses an order that averages past `maxSlippagePct`, takes more tokens than the curve has left, asks a pool for more quote than it holds, or trades a graduated token. A refused order trades nothing and pays only the network fee, which counts in `feesByAsset` and not in the balance or the yields. A refused exit leaves the position open for a later one; a sell with `landing: "immediate"` has by then withdrawn the stop its entry attached. The run lists what was refused in `result.refusedOrders` and raises a `strategy.orders-refused` notice.
+
+A market order lands on a later data point, so one sent on the last point is left in `leftOpen`.
 
 ### Limit and stop orders
 
@@ -400,8 +435,8 @@ The pipeline executes `OrderKind.market` signals through the configured `FillPol
 
 | Order kind | Emit with | Triggers when | Fill price | Slippage |
 |------------|-----------|--------------|------------|----------|
-| `limit` (buy) | `new BuySignal(s, i, limit).setOrderKind(OrderKind.limit)` | `last ≤ limit` | `limit` | none (passive fill) |
-| `limit` (sell, take-profit) | `new SellSignal(s, i, limit).setOrderKind(OrderKind.limit)` | `last ≥ limit` | `limit` | none |
+| `limit` (buy) | `new BuySignal(s, i, limit).setOrderKind(OrderKind.limit)` | `last ≤ limit` | `limit` | applied |
+| `limit` (sell, take-profit) | `new SellSignal(s, i, limit).setOrderKind(OrderKind.limit)` | `last ≥ limit` | `limit` | applied |
 | `stop` (buy, breakout) | `new BuySignal(s, i, trigger).setOrderKind(OrderKind.stop)` | `last ≥ stop` | stop | applied (becomes market) |
 | `stop` (sell, stop-loss) | `new SellSignal(s, i, trigger).setOrderKind(OrderKind.stop)` | `last ≤ stop` | stop | applied |
 | `stopTrailing` (sell) | `new SellSignal(s, i, ref).setOrderKind(OrderKind.stopTrailing).setTrailPercent(p)` | `last ≤ peak × (1 − p/100)` | `peak × (1 − p/100)` | applied |
@@ -409,9 +444,21 @@ The pipeline executes `OrderKind.market` signals through the configured `FillPol
 
 Stop orders trigger on `signal.price`. Trailing stops need `setTrailPercent(p)` (percent of the running extreme) or `setTrailDistance(d)` (absolute price units, used when no percent is set) — the pipeline keeps a running peak (sell trail) or trough (buy trail) keyed by the signal instance, seeded with the signal's own price and advanced by `last` on every tick; the stop level is the extreme `∓` the percent or distance, and a price that sets a new extreme moves the level instead of firing. Signals with neither are dropped silently. Non-market orders do not fill on the same tick that emitted them — resolution starts from the next `onTicker` call, which avoids look-ahead bias.
 
-A filled buy that carries `signal.setStopPrice(...)` also places a protective stop sell at that price (first eligible on the next tick, selling whatever position is held when it fires); closing the position cancels any `stop` orders still queued. A `stop` order does not get a second one, since its own `getStopPrice()` is its trigger.
+A filled buy that carries `signal.setStopPrice(...)` also places a protective stop sell at that price (first eligible on the next tick, selling whatever position is held when it fires). It is not an exit of the strategy's: it stays while the position is open, next to the one sell the strategy may have queued. A `stop` order does not get a second one, since its own `getStopPrice()` is its trigger.
 
-Resolution reads only the tick's `last`; high and low are never consulted, and a tick with `null` last leaves every limit, stop and trailing order pending. Limit/stop orders respect the same state machine as market orders: a second buy queued behind an already-pending buy will fill in FIFO order if both get triggered, but will be silently dropped if the first one flipped the pipeline into `EXECUTING` first.
+Resolution reads only the tick's `last`; high and low are never consulted, and a tick with `null` last leaves every limit, stop and trailing order pending.
+
+#### Orders are judged when they are sent
+
+As in the Java engine, a signal acts on the position held when it is sent, whatever is queued:
+
+- A buy while a position is held is dropped (`already-long`; under `LONG_MULTI` it adds to the position).
+- A sell while no position is held is dropped (`no-position`), even if a queued buy is about to open one. So with a market fill that lands later (a fill policy, the `amm` emulator), send the sell once the position is held, not right after the buy.
+- A queued buy takes the cash it may spend when it is sent: later buys, of this instrument or another, are sized without it. It spends that cash at the price it fills at.
+- One buy and one sell of the strategy are queued per instrument. A later one withdraws the earlier one (`cancelled`). Under `LONG_MULTI` every buy stays queued.
+- Closing a position withdraws every order queued for its instrument.
+
+So a position cannot be bracketed with two sell orders: the second takes the place of the first. Put the stop-loss on the entry with `setStopPrice`, and keep the queued sell for the other side.
 
 Strategies emit non-market orders by constructing the signal directly and setting the order kind. The `emitBuy` / `emitSell` helpers always produce market orders today; for everything else, build the signal and call `emitSignal`:
 
@@ -423,7 +470,7 @@ import {
 } from "@qtsurfer/strategy";
 import { OrderKind } from "@qtsurfer/strategy";
 
-class BreakoutWithStopLoss extends AbstractTickerStrategy {
+class Breakout extends AbstractTickerStrategy {
   override update(ticker: Ticker) {
     const inst = ticker.instrument;
     this.updateInstrument(inst, ticker.timestamp);
@@ -433,105 +480,61 @@ class BreakoutWithStopLoss extends AbstractTickerStrategy {
     const high20 = ind.getIndicatorValue("max20");
     const low10 = ind.getIndicatorValue("min10");
 
-    // Buy on a breakout above the 20-bar high — stop entry, becomes market.
-    if (last >= high20 * 0.99 && high20 > 0) {
-      const entry = new BuySignal(this.name, inst, high20)
-        .setOrderKind(OrderKind.stop);
-      this.emitSignal(entry);
+    if (high20 > 0 && last >= high20) {
+      // The stop at the 10-bar low is placed once the entry fills
+      this.emitSignal(new BuySignal(this.name, inst, last).setStopPrice(low10));
+      // Take profit 5% higher. While already long the buy above is dropped and this moves the target
+      this.emitSignal(new SellSignal(this.name, inst, last * 1.05).setOrderKind(OrderKind.limit));
     }
-
-    // Static stop-loss at the 10-bar low (sell on break below).
-    if (low10 > 0) {
-      const stopLoss = new SellSignal(this.name, inst, low10)
-        .setOrderKind(OrderKind.stop);
-      this.emitSignal(stopLoss);
-    }
-
-    // Take-profit limit, scale-out half on a 5% rally above last.
-    const target = last * 1.05;
-    const tp = new SellSignal(this.name, inst, target)
-      .setOrderKind(OrderKind.limit)
-      .setSellPercent(50);
-    this.emitSignal(tp);
   }
 }
 ```
 
 ### Risk management patterns
 
-The pipeline's single-position state machine composes naturally with the order kinds. A few recipes you will reach for often (the scale-outs with `setSellPercent` sell that share only in `LONG_MULTI`; in `LONG` a sell closes the whole position):
+A few recipes. Each queues at most one sell of the strategy's, next to the stop attached to the entry.
 
-**Market entry with a hard stop-loss and fixed take-profit.** The static stop caps worst-case loss; the limit scale-out harvests half of the position on a rally.
+**Market entry with a hard stop-loss and a fixed take-profit.**
 
 ```ts
 const last = ticker.last ?? 0;
 
-this.emitBuy(inst, last);
-
-// Hard stop 2% below entry — triggers even if the strategy stops emitting.
+this.emitSignal(new BuySignal(this.name, inst, last).setStopPrice(last * 0.98));
 this.emitSignal(
-  new SellSignal(this.name, inst, last * 0.98).setOrderKind(OrderKind.stop),
-);
-
-// Scale-out half the position at +3%.
-this.emitSignal(
-  new SellSignal(this.name, inst, last * 1.03)
-    .setOrderKind(OrderKind.limit)
-    .setSellPercent(50),
+  new SellSignal(this.name, inst, last * 1.03).setOrderKind(OrderKind.limit),
 );
 ```
 
-**Market entry with a trailing stop.** The trail ratchets upward with the peak, letting winners run while still enforcing an exit if the move reverses.
+**Market entry with a trailing stop.** The trail ratchets upward with the peak, letting winners run while still enforcing an exit if the move reverses. Add `setStopPrice` to the entry for a floor that holds whatever the trail does.
 
 ```ts
-this.emitBuy(inst, ticker.last ?? 0);
+const last = ticker.last ?? 0;
 
+this.emitSignal(new BuySignal(this.name, inst, last).setStopPrice(last * 0.95));
 this.emitSignal(
-  new SellSignal(this.name, inst, ticker.last ?? 0)
+  new SellSignal(this.name, inst, last)
     .setOrderKind(OrderKind.stopTrailing)
     .setTrailDistance(5), // absolute price units
 );
 ```
 
-**Breakout entry with an immediate protective stop.** The buy-stop only fills on a breakout above `high20`; the sell-stop below the breakout level is emitted ahead of time and simply waits in the queue — it only becomes relevant once the entry has filled and the pipeline is `EXECUTING`.
+**Breakout entry with a protective stop.** The buy-stop only fills on a breakout above `high20`; the stop below is placed when it does.
 
 ```ts
 const high20 = ind.getIndicatorValue("max20");
 const low10 = ind.getIndicatorValue("min10");
 
 this.emitSignal(
-  new BuySignal(this.name, inst, high20).setOrderKind(OrderKind.stop),
-);
-this.emitSignal(
-  new SellSignal(this.name, inst, low10).setOrderKind(OrderKind.stop),
-);
-```
-
-**Take-profit + trailing stop combo.** Limit order locks a partial gain; the trail protects what is left.
-
-```ts
-const last = ticker.last ?? 0;
-
-this.emitBuy(inst, last);
-
-this.emitSignal(
-  new SellSignal(this.name, inst, last * 1.05)
-    .setOrderKind(OrderKind.limit)
-    .setSellPercent(40),
-);
-this.emitSignal(
-  new SellSignal(this.name, inst, last)
-    .setOrderKind(OrderKind.stopTrailing)
-    .setTrailDistance(last * 0.02), // 2% trail
+  new BuySignal(this.name, inst, high20).setOrderKind(OrderKind.stop).setStopPrice(low10),
 );
 ```
 
 A few things to keep in mind when combining orders:
 
-- **FIFO**: queued orders resolve in the order they were emitted. If two sells would trigger on the same bar, the first one to fire flips the pipeline to `IDLE` and silently drops the remainder.
-- **Partial sells** keep the pipeline `EXECUTING`, so a scale-out limit followed by a trailing stop will both participate in the same position until the base amount is fully closed.
-- **Trailing stops are stateful per signal instance**. Emitting a fresh trail on every bar would queue many of them — emit once per position and let the pipeline manage the state.
-- **Limit fills skip slippage** (passive fill at your price); **stop and trailing-stop fills apply slippage** (trigger converts to market).
+- **FIFO**: queued orders resolve in the order they were emitted. The one that closes the position withdraws those after it.
+- **Partial sells** (`setSellPercent`, `LONG_MULTI` only) keep the position and its attached stop.
+- **Trailing stops are stateful per signal instance.** A fresh trail takes the place of the previous one and starts over from its own price, so emit it once per position.
+- **Every fill slips**, a limit's too, as in the Java engine; the liquidity role only changes the fee.
 
 ## Scripts
 

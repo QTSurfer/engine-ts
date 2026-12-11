@@ -267,13 +267,16 @@ describe("what a run leaves open", () => {
     expect(position?.averageEntryPrice).toBeCloseTo(1000 / 7.5, 12);
   });
 
-  it("the resting orders are listed with their kind, level and size", () => {
+  it.each([
+    [OrderKind.limit, 1000, { price: 1000 }, "sell limit 10 BTC at 1000"],
+    [OrderKind.stopTrailing, 110, { trailPercent: 5 }, "sell stopTrailing 10 BTC trailing 5%"],
+    [OrderKind.stop, 50, { price: 50 }, "sell stop 10 BTC at 50"],
+  ])("a resting %s sell is listed with its level and size", (kind, price, level, text) => {
     const strategy = new Script({
       1: (s, t) => void s.buy(BTC, t.last ?? 0),
-      2: (s, t) => {
-        s.place(s.signalSell(BTC, 1000).setOrderKind(OrderKind.limit));
-        s.place(s.signalSell(BTC, t.last ?? 0).setOrderKind(OrderKind.stopTrailing).setTrailPercent(5));
-        s.place(s.signalSell(BTC, 50).setOrderKind(OrderKind.stop));
+      2: (s) => {
+        const order = s.signalSell(BTC, price).setOrderKind(kind);
+        s.place(kind === OrderKind.stopTrailing ? order.setTrailPercent(5) : order);
       },
     });
 
@@ -282,38 +285,24 @@ describe("what a run leaves open", () => {
     expect(result.yields).toHaveLength(0);
     const entry = result.leftOpen.instruments[0];
     expect(entry?.position?.amount).toBe(10);
-    expect(entry?.restingOrders).toEqual([
-      { side: "sell", kind: "limit", amount: 10, price: 1000 },
-      { side: "sell", kind: "stopTrailing", amount: 10, trailPercent: 5 },
-      { side: "sell", kind: "stop", amount: 10, price: 50 },
-    ]);
+    expect(entry?.restingOrders).toEqual([{ side: "sell", kind, amount: 10, ...level }]);
     expect(describeLeftOpen(result.leftOpen)).toBe(
-      "BTC/USDT long position of 10 BTC (average entry price 100, 1 entry), resting orders: " +
-        "sell limit 10 BTC at 1000, sell stopTrailing 10 BTC trailing 5%, sell stop 10 BTC at 50",
+      `BTC/USDT long position of 10 BTC (average entry price 100, 1 entry), resting orders: ${text}`,
     );
   });
 
-  it("a buy that rests has no size yet, and a trail by distance says so", () => {
+  it("a buy that rests is listed with the base its funds buy at its price", () => {
     const strategy = new Script({
-      1: (s) => {
-        s.place(s.signalBuy(BTC, 10).setOrderKind(OrderKind.limit));
-        s.place(s.signalBuy(BTC, 200).setOrderKind(OrderKind.stopTrailing).setTrailDistance(3));
-      },
+      1: (s) => void s.place(s.signalBuy(BTC, 200).setOrderKind(OrderKind.stopTrailing).setTrailDistance(3)),
     });
 
     const result = BacktestRunner.run(strategy, btc(100, 101), NO_FEES);
 
     expect(result.leftOpen.instruments).toEqual([
-      {
-        instrument: BTC,
-        restingOrders: [
-          { side: "buy", kind: "limit", price: 10 },
-          { side: "buy", kind: "stopTrailing", trailDistance: 3 },
-        ],
-      },
+      { instrument: BTC, restingOrders: [{ side: "buy", kind: "stopTrailing", amount: 5, trailDistance: 3 }] },
     ]);
     expect(describeLeftOpen(result.leftOpen)).toBe(
-      "BTC/USDT resting orders: buy limit at 10, buy stopTrailing trailing by 3",
+      "BTC/USDT resting orders: buy stopTrailing 5 BTC trailing by 3",
     );
   });
 
@@ -323,7 +312,7 @@ describe("what a run leaves open", () => {
     const result = BacktestRunner.run(strategy, btc(100), { ...NO_FEES, fillPolicy: new NextBarOpenFill() });
 
     expect(result.yields).toHaveLength(0);
-    expect(result.leftOpen.instruments[0]?.restingOrders).toEqual([{ side: "buy", kind: "market" }]);
+    expect(result.leftOpen.instruments[0]?.restingOrders).toEqual([{ side: "buy", kind: "market", amount: 10 }]);
   });
 
   it("the instruments come in symbol order", () => {

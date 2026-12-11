@@ -1,0 +1,166 @@
+{
+  "name": "run-resting-buy-replaced",
+  "tier": "run",
+  "description": "A second limit buy takes the place of the first, which never fills.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "USDT",
+      "amount": "10000"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "RECEIVED",
+    "percentAmountToLock": null,
+    "slippage": null
+  },
+  "bars": [
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "93",
+      "close": "94",
+      "volume": "100",
+      "quoteVolume": "9400"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "94",
+      "high": "95",
+      "low": "88",
+      "close": "89",
+      "volume": "100",
+      "quoteVolume": "8900"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:06:00Z",
+      "openTime": "2026-01-01T00:05:00Z",
+      "open": "89",
+      "high": "121",
+      "low": "88",
+      "close": "120",
+      "volume": "100",
+      "quoteVolume": "12000"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 1,
+      "timestamp": "2026-01-01T00:02:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "limit",
+      "price": "95",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 2,
+      "timestamp": "2026-01-01T00:03:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "limit",
+      "price": "90",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 5,
+      "timestamp": "2026-01-01T00:06:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "orderKind": "market",
+      "price": "120",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "barIndex": 4,
+          "signalBarIndex": 2,
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "90",
+          "base": "111.11111111111111111",
+          "quote": "9999.9999999999999999",
+          "fee": "0.11111111111111111111",
+          "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:06:00Z",
+          "barIndex": 5,
+          "signalBarIndex": 5,
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "120",
+          "base": "110.99999999999999999889",
+          "quote": "13319.9999999999999998668",
+          "fee": "13.3199999999999999998668",
+          "feeAsset": "USDT"
+        }
+      ],
+      "refusals": [],
+      "feesByAsset": {
+        "AAA": "0.11111111111111111111",
+        "USDT": "13.3199999999999999998668"
+      },
+      "yields": [
+        {
+          "timestamp": "2026-01-01T00:06:00Z",
+          "instrument": "AAA/USDT",
+          "currency": "USDT",
+          "input": "9999.9999999999999999",
+          "output": "13306.6799999999999997669332",
+          "yield": "3306.6799999999999998669332",
+          "yieldPercent": "33.07"
+        }
+      ],
+      "finalEquity": "13306.6799999999999998669332"
+    }
+  }
+}

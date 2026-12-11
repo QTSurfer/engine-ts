@@ -1,0 +1,167 @@
+{
+  "name": "run-resting-trailing-sell-replaces-limit-sell",
+  "tier": "run",
+  "description": "A trailing sell takes the place of a limit sell.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "USDT",
+      "amount": "10000"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "RECEIVED",
+    "percentAmountToLock": null,
+    "slippage": null
+  },
+  "bars": [
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "100",
+      "high": "113",
+      "low": "99",
+      "close": "112",
+      "volume": "100",
+      "quoteVolume": "11200"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "112",
+      "high": "113",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:06:00Z",
+      "openTime": "2026-01-01T00:05:00Z",
+      "open": "100",
+      "high": "123",
+      "low": "99",
+      "close": "122",
+      "volume": "100",
+      "quoteVolume": "12200"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 0,
+      "timestamp": "2026-01-01T00:01:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "market",
+      "price": "100",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 1,
+      "timestamp": "2026-01-01T00:02:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "orderKind": "limit",
+      "price": "120",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 2,
+      "timestamp": "2026-01-01T00:03:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "orderKind": "stopTrailing",
+      "price": "100",
+      "sizePercent": null,
+      "trailPercent": "5"
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:01:00Z",
+          "barIndex": 0,
+          "signalBarIndex": 0,
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "100",
+          "base": "100",
+          "quote": "10000",
+          "fee": "0.1",
+          "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "barIndex": 4,
+          "signalBarIndex": 2,
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "106.4",
+          "base": "99.9",
+          "quote": "10629.36",
+          "fee": "10.62936",
+          "feeAsset": "USDT"
+        }
+      ],
+      "refusals": [],
+      "feesByAsset": {
+        "AAA": "0.1",
+        "USDT": "10.62936"
+      },
+      "yields": [
+        {
+          "timestamp": "2026-01-01T00:04:00Z",
+          "instrument": "AAA/USDT",
+          "currency": "USDT",
+          "input": "10000",
+          "output": "10618.73064",
+          "yield": "618.73064",
+          "yieldPercent": "6.19"
+        }
+      ],
+      "finalEquity": "10618.73064"
+    }
+  }
+}

@@ -9,13 +9,34 @@ import type { Ticker } from "@qtsurfer/core";
  */
 export interface SlippageContext {
   readonly side: "buy" | "sell";
+  /** The price to adjust: where the order fills before slippage. */
   readonly signalPrice: number;
   /** Current ticker when the fill resolves. May be null when unavailable. */
   readonly ticker: Ticker | null;
+  /** The instrument traded. */
+  readonly instrument?: string;
+  /** The base a sell gives. A buy's is not known before it is priced. */
+  readonly baseAmount?: number;
+  /**
+   * The price the order was sent at: the signal's own for a market order, which may fill elsewhere
+   * ({@link signalPrice}), and the level of a limit, a stop or a trailing stop.
+   */
+  readonly orderPrice?: number;
+}
+
+/** A buy that spends a given amount: what it has left once the order's fees are set aside. */
+export interface ExactInContext extends SlippageContext {
+  readonly quoteBudget: number;
 }
 
 export interface SlippageModel {
   adjust(ctx: SlippageContext): number;
+  /**
+   * A model that has this prices a buy from what it spends, as a swap does: it returns the base the
+   * budget buys, and the fill's price is the budget over it. The pipeline then calls
+   * {@link adjust} for sells only.
+   */
+  buyExactIn?(ctx: ExactInContext): number;
 }
 
 /** Zero slippage — returns the signal price unchanged. */

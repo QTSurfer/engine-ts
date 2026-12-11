@@ -15,11 +15,11 @@ export interface ExecutionCallback {
    */
   onFill?(fill: Fill): void;
   /**
-   * A buy or sell signal the pipeline drops without a fill, with the reason: a sell while flat, a
-   * second buy while long, a buy with no funds or a size of zero, a trailing stop with nothing to
-   * trail by, or a queued `stop` order removed when the position closed. A queued order that
-   * resolves into one of those states reports it when it resolves. The stop a filled entry
-   * attaches is the pipeline's own order, not a signal, and is never reported.
+   * A buy or sell signal the pipeline drops without a fill, with the reason: a sell sent while
+   * flat, a buy sent while long, a buy with no funds or a size of zero, a trailing stop with nothing
+   * to trail by, a queued order withdrawn (a later one took its place or its position closed), or an
+   * order the venue refused. The stop a filled entry attaches is the pipeline's own order, not a
+   * signal, and is never reported.
    */
   onIgnored?(signal: MarketHintSignal, reason: IgnoredReason): void;
   onYield(strategyYield: StrategyYield): void;

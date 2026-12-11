@@ -7,7 +7,14 @@ import { SellSignal } from "../../src/event/signal/SellSignal";
 import { OrderKind, type MarketHintSignal } from "../../src/event/signal/MarketHintSignal";
 import type { BacktestConfig } from "../../src/execution/BacktestConfig";
 import { BacktestRunner, type BacktestResult } from "../../src/execution/BacktestRunner";
-import { emulators, EmulatorSpecError, type EmulatorSpec } from "../../src/execution/emulator";
+import {
+  emulators,
+  EmulatorRegistry,
+  EmulatorSpecError,
+  type EmulatorFactory,
+  type EmulatorParameter,
+  type EmulatorSpec,
+} from "../../src/execution/emulator";
 import { FeeLeg } from "../../src/execution/FeeLeg";
 import { MakerTakerFeeModel } from "../../src/execution/simulation/FeeModel";
 import { NextBarOpenFill } from "../../src/execution/simulation/FillPolicy";
@@ -124,16 +131,20 @@ describe("the auto emulator", () => {
     expect(outcome(result)).toEqual(outcome(run({ kind: "classic", params: { slippageBps: 10 } })));
   });
 
-  it("on a dex asks for amm, which is not registered", () => {
-    expect(() => resolve({ kind: "auto", params: { venue: "dex", protocol: "pumpCurve" } })).toThrow(
-      'Unknown emulator kind "amm"',
-    );
+  it("on a dex is amm on the pool of its protocol, and says so in the result", () => {
+    const spec = emulators.resolve(
+      { kind: "auto", params: { venue: "dex", protocol: "pumpSwap", barPrice: "spot" } },
+      { buyFeeRate: 0.001, sellFeeRate: 0.002, feeLeg: FeeLeg.QUOTE },
+    ).resolved;
+
+    expect(spec.kind).toBe("amm");
+    expect(spec.params).toMatchObject({ pool: "pumpSwap", barPrice: "spot" });
   });
 });
 
 describe("a spec that does not resolve", () => {
   const refusals: [string, EmulatorSpec, string][] = [
-    ["an unknown kind", { kind: "magic" }, 'Unknown emulator kind "magic"; the known kinds are auto, classic'],
+    ["an unknown kind", { kind: "magic" }, 'Unknown emulator kind "magic"; the known kinds are amm, auto, classic'],
     ["an unknown parameter", { kind: "classic", params: { slipage: 1 } }, 'has no parameter "slipage"'],
     ["a rate of the other fee model", { kind: "classic", params: { makerRate: 0.1 } }, '"makerRate" does not apply with feeModel "fixed"'],
     ["a fixed rate with maker and taker", { kind: "classic", params: { feeModel: "makerTaker", buyFeeRate: 0.1 } }, '"buyFeeRate" does not apply'],
@@ -176,7 +187,7 @@ describe("a spec that does not resolve", () => {
 
 describe("the registry", () => {
   it("lists what each kind can be given", () => {
-    expect(emulators.kinds()).toEqual(["auto", "classic"]);
+    expect(emulators.kinds()).toEqual(["amm", "auto", "classic"]);
     expect(emulators.parameters("classic").map((p) => [p.name, p.default])).toEqual([
       ["feeModel", "fixed"],
       ["buyFeeRate", undefined],
@@ -186,5 +197,26 @@ describe("the registry", () => {
       ["slippageBps", 0],
     ]);
     expect(emulators.parameters("auto").map((p) => p.name)).toEqual(["venue", "protocol"]);
+  });
+
+  const factory = (...parameters: EmulatorParameter[]): EmulatorFactory => ({
+    kind: "own",
+    parameters,
+    create: () => ({ resolved: { kind: "own" } }),
+  });
+  const decimal = (name: string, fallback?: number): EmulatorParameter => ({
+    name,
+    type: "decimal",
+    min: 0,
+    description: name,
+    ...(fallback === undefined ? {} : { default: fallback }),
+  });
+
+  it("refuses a kind that declares a parameter twice", () => {
+    expect(() => new EmulatorRegistry([factory(decimal("a"), decimal("a"))])).toThrow('declares the parameter "a" twice');
+  });
+
+  it("refuses a kind whose default its own parameter does not take", () => {
+    expect(() => new EmulatorRegistry([factory(decimal("a", -1))])).toThrow("-1 is below the minimum 0");
   });
 });
