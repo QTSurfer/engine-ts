@@ -1,9 +1,47 @@
 import { AbstractDecorableIncrementalRTIndicator } from "$core/AbstractDecorableIncrementalRTIndicator";
 import type { RTIndicator } from "$core/RTIndicator";
 import { SmaRTIndicator } from "$averages/SmaRTIndicator";
-import { MmaRTIndicator } from "$averages/MmaRTIndicator";
 import { GainRTIndicator } from "$helpers/GainRTIndicator";
 import { LossRTIndicator } from "$helpers/LossRTIndicator";
+
+/**
+ * The last `periods` values and their running sum, as a `MovingAverage` keeps them: the value that leaves
+ * is taken off the sum first and the new one is added after, so the sums agree to the last bit. What it
+ * reads is the sliding average of an `SmaRTIndicator`: 0 until the window is full, then sum / periods.
+ */
+class SlidingWindow {
+  private readonly values: Float64Array;
+  private head = 0;
+  private count = 0;
+  private sum = 0;
+
+  constructor(private readonly periods: number) {
+    this.values = new Float64Array(periods);
+  }
+
+  add(value: number): void {
+    const first = this.values[this.head];
+    this.values[this.head] = value;
+    this.head = this.head + 1 === this.periods ? 0 : this.head + 1;
+    if (this.count === this.periods) {
+      this.sum -= first;
+    } else {
+      this.count++;
+    }
+    this.sum += value;
+  }
+
+  get average(): number {
+    return this.count === this.periods ? this.sum / this.periods : 0;
+  }
+
+  reset(): void {
+    this.values.fill(0);
+    this.head = 0;
+    this.count = 0;
+    this.sum = 0;
+  }
+}
 
 /**
  * RSI RTIndicator.
@@ -39,10 +77,21 @@ import { LossRTIndicator } from "$helpers/LossRTIndicator";
  * Port of com.wualabs.qtsurfer.engine.indicators.RsiRTIndicator
  */
 export class RsiRTIndicator extends AbstractDecorableIncrementalRTIndicator {
-  private readonly averageGainIndicator: RTIndicator;
-  private readonly averageLossIndicator: RTIndicator;
+  // The averages are worked out here, inline, in the two cases that have a period: the same arithmetic as
+  // a `MmaRTIndicator` (Wilder) or a sliding `SmaRTIndicator` over a gain and one over a loss, without the
+  // layers of calls between them, which cost several times as much once other indicators run in the same
+  // process. Indicators of their own are left for the average without a period, which needs no window,
+  // and for a period that is not a whole number.
+  private readonly averageGainIndicator: RTIndicator | null;
+  private readonly averageLossIndicator: RTIndicator | null;
   /** Whether the averages are simple ones over a window of `periods` updates. */
   private readonly slidingAverages: boolean;
+  private readonly wilder: boolean;
+  private readonly gainWindow: SlidingWindow | null;
+  private readonly lossWindow: SlidingWindow | null;
+  private readonly alpha: number;
+  private wilderGain = 0;
+  private wilderLoss = 0;
   private relativeStrength = 0;
   /** Updates since the last gain and since the last loss, counted up to `periods`. */
   private updatesSinceGain = 0;
@@ -74,15 +123,25 @@ export class RsiRTIndicator extends AbstractDecorableIncrementalRTIndicator {
     super(p, ind);
 
     this.slidingAverages = useSma && this.isPeriodic;
+    this.wilder = !useSma && this.isPeriodic;
+    this.alpha = 1 / p;
 
-    if (useSma || !this.isPeriodic) {
+    if (this.slidingAverages && Number.isInteger(p)) {
+      this.gainWindow = new SlidingWindow(p);
+      this.lossWindow = new SlidingWindow(p);
+    } else {
+      this.gainWindow = null;
+      this.lossWindow = null;
+    }
+
+    if (this.wilder || this.gainWindow !== null) {
+      this.averageGainIndicator = null;
+      this.averageLossIndicator = null;
+    } else {
       // The one place that decides which simple average Cutler's RSI uses: SmaRTIndicator's default
       // mode, the sliding window.
       this.averageGainIndicator = new SmaRTIndicator(p, new GainRTIndicator());
       this.averageLossIndicator = new SmaRTIndicator(p, new LossRTIndicator());
-    } else {
-      this.averageGainIndicator = new MmaRTIndicator(p, new GainRTIndicator());
-      this.averageLossIndicator = new MmaRTIndicator(p, new LossRTIndicator());
     }
   }
 
@@ -91,8 +150,12 @@ export class RsiRTIndicator extends AbstractDecorableIncrementalRTIndicator {
     this.relativeStrength = 0;
     this.updatesSinceGain = 0;
     this.updatesSinceLoss = 0;
-    this.averageGainIndicator.reset();
-    this.averageLossIndicator.reset();
+    this.wilderGain = 0;
+    this.wilderLoss = 0;
+    this.gainWindow?.reset();
+    this.lossWindow?.reset();
+    this.averageGainIndicator?.reset();
+    this.averageLossIndicator?.reset();
   }
 
   getRelativeStrength(): number {
@@ -100,8 +163,11 @@ export class RsiRTIndicator extends AbstractDecorableIncrementalRTIndicator {
   }
 
   protected override initValue(initValue: number): number {
-    this.averageGainIndicator.update(initValue);
-    this.averageLossIndicator.update(initValue);
+    // The averages start at the gain and the loss of the first value, which are 0
+    this.gainWindow?.add(0);
+    this.lossWindow?.add(0);
+    this.averageGainIndicator?.update(initValue);
+    this.averageLossIndicator?.update(initValue);
     return 0;
   }
 
@@ -110,8 +176,28 @@ export class RsiRTIndicator extends AbstractDecorableIncrementalRTIndicator {
   }
 
   protected override nextValue(prevValue: number, newValue: number): number {
-    let averageGain = this.averageGainIndicator.update(newValue);
-    let averageLoss = this.averageLossIndicator.update(newValue);
+    let averageGain: number;
+    let averageLoss: number;
+    if (this.wilder) {
+      // A change too large to be a number (the difference of two values near the limits of a double) is
+      // left out of the average, as the averages of a gain or a loss leave out any value that is not finite
+      const gain = newValue > prevValue ? newValue - prevValue : 0;
+      const loss = newValue < prevValue ? prevValue - newValue : 0;
+      if (Number.isFinite(gain)) this.wilderGain += this.alpha * (gain - this.wilderGain);
+      if (Number.isFinite(loss)) this.wilderLoss += this.alpha * (loss - this.wilderLoss);
+      averageGain = this.wilderGain;
+      averageLoss = this.wilderLoss;
+    } else if (this.gainWindow !== null) {
+      const gain = newValue > prevValue ? newValue - prevValue : 0;
+      const loss = newValue < prevValue ? prevValue - newValue : 0;
+      if (Number.isFinite(gain)) this.gainWindow.add(gain);
+      if (Number.isFinite(loss)) this.lossWindow!.add(loss);
+      averageGain = this.gainWindow.average;
+      averageLoss = this.lossWindow!.average;
+    } else {
+      averageGain = this.averageGainIndicator!.update(newValue);
+      averageLoss = this.averageLossIndicator!.update(newValue);
+    }
     if (this.slidingAverages) {
       // A sliding average is a running sum, which can keep a rounding residue of either sign after the
       // values behind it have left the window. An average over a window with no gain (or loss) is 0, and
