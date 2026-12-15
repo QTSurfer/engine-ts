@@ -1,0 +1,179 @@
+{
+  "name": "run-resting-multi-ladder-with-limit-sell",
+  "tier": "run",
+  "description": "Several entries of one instrument are allowed, and each locks 30 % of the equity. Two limit buys, at 95 and at 90, are signalled on bar 0 and fill on bars 2 and 3. A limit sell at 120 closes the whole position on bar 4. Each rung costs the 3,000 it spent, so the yield is the net proceeds of the sale less 6,000.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "USDT",
+      "amount": "10000"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "RECEIVED",
+    "percentAmountToLock": "30",
+    "slippage": null,
+    "multiEntry": true
+  },
+  "bars": [
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "93",
+      "close": "94",
+      "volume": "100",
+      "quoteVolume": "9400"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "94",
+      "high": "95",
+      "low": "88",
+      "close": "89",
+      "volume": "100",
+      "quoteVolume": "8900"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "89",
+      "high": "123",
+      "low": "88",
+      "close": "122",
+      "volume": "100",
+      "quoteVolume": "12200"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:06:00Z",
+      "openTime": "2026-01-01T00:05:00Z",
+      "open": "122",
+      "high": "123",
+      "low": "121",
+      "close": "122",
+      "volume": "100",
+      "quoteVolume": "12200"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 0,
+      "timestamp": "2026-01-01T00:01:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "limit",
+      "price": "95",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 0,
+      "timestamp": "2026-01-01T00:01:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "limit",
+      "price": "90",
+      "sizePercent": null
+    },
+    {
+      "barIndex": 2,
+      "timestamp": "2026-01-01T00:03:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "orderKind": "limit",
+      "price": "120",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:03:00Z",
+          "barIndex": 2,
+          "signalBarIndex": 0,
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "95",
+          "base": "31.578947368421052632",
+          "quote": "3000.00000000000000004",
+          "fee": "0.031578947368421052632",
+          "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:04:00Z",
+          "barIndex": 3,
+          "signalBarIndex": 0,
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "90",
+          "base": "33.333333333333333333",
+          "quote": "2999.99999999999999997",
+          "fee": "0.033333333333333333333",
+          "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "barIndex": 4,
+          "signalBarIndex": 2,
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "120",
+          "base": "64.847368421052631579035",
+          "quote": "7781.6842105263157894842",
+          "fee": "7.7816842105263157894842",
+          "feeAsset": "USDT"
+        }
+      ],
+      "refusals": [],
+      "feesByAsset": {
+        "AAA": "0.064912280701754385965",
+        "USDT": "7.7816842105263157894842"
+      },
+      "yields": [
+        {
+          "timestamp": "2026-01-01T00:04:00Z",
+          "instrument": "AAA/USDT",
+          "currency": "USDT",
+          "input": "6000",
+          "output": "7773.9025263157894736947158",
+          "yield": "1773.9025263157894736947158",
+          "yieldPercent": "29.57"
+        }
+      ],
+      "finalEquity": "11773.9025263157894736947158"
+    }
+  }
+}

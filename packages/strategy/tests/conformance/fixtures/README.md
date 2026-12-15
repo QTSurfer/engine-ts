@@ -29,9 +29,11 @@ is decoupled from indicator parity.
   with a relative tolerance of 1e-12, its bar timestamps are ISO close times, and a refused signal
   compares on its instrument, side and the time of its signal. Under `amm` token amounts compare
   exactly, and so does the text of the first refusal.
-- A `run` fixture lists no fill for the stop an entry attached, and nothing for an order that was
-  withdrawn: the numbers of the first are in the yields, and `attachedStopFills` names the bars
-  (by index) on which one fills.
+- A `run` fixture lists the fills the engine placed itself, the stop an entry attached among them,
+  and nothing for an order that was withdrawn. A fixture may carry an `amountTolerance` that
+  replaces the 1e-12: a buy that fires at a trail or a stop is rounded down by Java to the volume
+  scale of its run (8 decimals in these), and this engine has no such scale, so its amount differs
+  by up to 1e-8 of itself.
 - Timestamps are epoch millis in the other tiers; CAGR fixtures space first→last trade an exact
   fraction of 365.25 days so the expected value is closed-form.
 
@@ -75,8 +77,11 @@ much*; the `feeLeg` says *in which asset*:
 | `run-resting-buy-replaced.json`, `run-resting-sell-replaced.json`, `run-resting-trailing-sell-replaces-limit-sell.json` | run | one entry and one exit are queued: a later one takes the place of the earlier |
 | `run-resting-market-buy-withdraws-limit-buy.json`, `run-resting-market-sell-withdraws-limit-sell.json`, `run-resting-stop-fires-with-limit-sell-resting.json` | run | what withdraws a queued order: a market order of the same side, and the position closing |
 | `run-resting-two-instruments-resting-lock-60.json`, `run-resting-two-instruments-resting-all-in.json`, `run-resting-stop-buy.json` | run | a queued entry takes its funds when it is sent |
-| `run-resting-multi-sell-then-buy.json` | run | under multi-entry a queued sell and a queued buy of one instrument both rest. It has no fees and compares what the trade gained, not its input and output |
-| `run-resting-attached-stop-and-*.json` | run | the stop an entry attached was placed first, so it fills before a sell of the strategy that crosses on the same bar |
+| `run-resting-multi-sell-then-buy.json`, `run-resting-multi-sell-then-buy-same-bar.json` | run | under multi-entry a queued sell and a queued buy of one instrument both rest, and the yield costs every entry (the first has no fees, the second has) |
+| `run-resting-multi-ladder-with-limit-sell.json` | run | a ladder of entries of one instrument, each costing its own funds, closed by a limit sell: the yield is net of every entry and every sell fee |
+| `run-resting-trailing-buy-fills-above-seed.json`, `run-resting-trailing-buy-fills-below-seed.json` | run | a trailing buy is sized at the price it fires at, spends the funds and attaches no trailing sell. They carry an `amountTolerance` |
+| `run-resting-limit-buy-left-open.json`, `run-amm-resting-buy-left-open.json` | run | an order still resting when the data ends is left open, and nothing is filled |
+| `run-resting-attached-stop-and-*.json` | run | the stop an entry attached was placed first, so it fills before a sell of the strategy that crosses on the same bar; its fill is listed |
 | `run-amm-resting-*.json` | run | the same rules for market orders on their way to a pool |
 
 ## Sync rule

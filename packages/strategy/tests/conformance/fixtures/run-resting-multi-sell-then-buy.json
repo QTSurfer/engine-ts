@@ -175,10 +175,10 @@
           "timestamp": "2026-01-01T00:05:00Z",
           "instrument": "AAA/USDT",
           "currency": "USDT",
-          "input": "3000",
-          "output": "3028.421052631578947408",
+          "input": "6000",
+          "output": "6028.421052631578947408",
           "yield": "28.421052631578947408",
-          "yieldPercent": "0.95"
+          "yieldPercent": "0.47"
         }
       ],
       "finalEquity": "10028.421052631578947408"

@@ -133,6 +133,18 @@
           "feeAsset": "AAA"
         },
         {
+          "timestamp": "2026-01-01T00:04:00Z",
+          "barIndex": 3,
+          "signalBarIndex": null,
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "90",
+          "base": "99.9",
+          "quote": "8991",
+          "fee": "8.991",
+          "feeAsset": "USDT"
+        },
+        {
           "timestamp": "2026-01-01T00:05:00Z",
           "barIndex": 4,
           "signalBarIndex": 4,
@@ -163,8 +175,5 @@
       ],
       "finalEquity": "8982.009"
     }
-  },
-  "attachedStopFills": [
-    3
-  ]
+  }
 }
