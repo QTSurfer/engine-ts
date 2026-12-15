@@ -48,6 +48,12 @@ const FIXTURES = [
   "run-resting-attached-stop-and-trailing-same-bar",
   "run-resting-attached-stop-and-strategy-stop-same-bar",
   "run-amm-resting-attached-stop-and-sell-same-bar",
+  "run-resting-multi-sell-then-buy-same-bar",
+  "run-resting-multi-ladder-with-limit-sell",
+  "run-resting-trailing-buy-fills-above-seed",
+  "run-resting-trailing-buy-fills-below-seed",
+  "run-resting-limit-buy-left-open",
+  "run-amm-resting-buy-left-open",
 ];
 
 /** The Java numbers are exact decimals; this engine computes in floating point. */
@@ -112,11 +118,16 @@ function toConfig(config: any): BacktestConfig {
   return out;
 }
 
-function expectAmount(actual: number | undefined, canonical: string, label: string): void {
+function expectAmount(
+  actual: number | undefined,
+  canonical: string,
+  label: string,
+  tolerance = RELATIVE_TOLERANCE,
+): void {
   const expected = Number(canonical);
   expect(actual, label).toBeDefined();
   expect(Math.abs((actual as number) - expected), `${label}: ${actual} for ${canonical}`).toBeLessThanOrEqual(
-    Math.abs(expected) * RELATIVE_TOLERANCE,
+    Math.abs(expected) * tolerance,
   );
 }
 
@@ -134,24 +145,22 @@ describe("conformance with whole runs of the Java engine", () => {
     );
 
     const { markers } = result.session;
-    // The Java runs list no fill for the stop an entry attached: its numbers are in the yields. A
-    // fixture names the bars on which one fills
-    const stopTimes: number[] = (fixture.attachedStopFills ?? []).map((i: number) => Date.parse(fixture.bars[i].timestamp));
-    const attached = result.session.fills.filter(
-      (f) => f.side === "sell" && f.orderKind === OrderKind.stop && stopTimes.includes(f.timestamp),
-    );
-    expect(attached).toHaveLength(stopTimes.length);
-    const fills = result.session.fills.filter((f) => !attached.includes(f));
+    // The Java runs list the fills the engine placed itself, the stop an entry attached among them
+    // A fixture may name a looser tolerance for amounts: a buy that fires at a trail or a stop is
+    // rounded down by Java to the volume scale of its run (8 decimals in these), which this engine
+    // does not have
+    const tolerance: number = fixture.amountTolerance ?? RELATIVE_TOLERANCE;
+    const { fills } = result.session;
     expect(fills.map((f) => [f.timestamp, f.instrument, f.side, f.feeAsset])).toEqual(
       expected.fills.map((f: any) => [Date.parse(f.timestamp), f.instrument, f.side, f.feeAsset]),
     );
     expected.fills.forEach((f: any, i: number) => {
-      expectAmount(fills[i]?.price, f.price, `fill ${i} price`);
-      expectAmount(fills[i]?.baseAmount, f.base, `fill ${i} base`);
+      expectAmount(fills[i]?.price, f.price, `fill ${i} price`, tolerance);
+      expectAmount(fills[i]?.baseAmount, f.base, `fill ${i} base`, tolerance);
       // A swap gives whole raw units of the token, so what a pool trades is the same to the last one
       if (fixture.config.emulator?.kind === "amm") expect(fills[i]?.baseAmount, `fill ${i} base`).toBe(Number(f.base));
-      expectAmount(fills[i]?.counterAmount, f.quote, `fill ${i} quote`);
-      expectAmount(fills[i]?.fee, f.fee, `fill ${i} fee`);
+      expectAmount(fills[i]?.counterAmount, f.quote, `fill ${i} quote`, tolerance);
+      expectAmount(fills[i]?.fee, f.fee, `fill ${i} fee`, tolerance);
     });
 
     // A marker sits where the signal was emitted; the order of a pool is refused where it lands
@@ -173,23 +182,18 @@ describe("conformance with whole runs of the Java engine", () => {
     const charged = Object.keys(result.feesByAsset).filter((asset) => result.feesByAsset[asset] !== 0);
     expect(charged.sort()).toEqual(Object.keys(expected.feesByAsset).sort());
     for (const [asset, fee] of Object.entries(expected.feesByAsset)) {
-      expectAmount(result.feesByAsset[asset], fee as string, `fees in ${asset}`);
+      expectAmount(result.feesByAsset[asset], fee as string, `fees in ${asset}`, tolerance);
     }
 
     expect(result.yields.map((y) => [y.timestamp, y.instrument])).toEqual(
       expected.yields.map((y: any) => [Date.parse(y.timestamp), y.instrument]),
     );
     expected.yields.forEach((y: any, i: number) => {
-      // Of a position with several entries the Java yield states the first one's cost as its input,
-      // this engine all of them: what they agree on is what was gained
-      if (fixture.config.multiEntry) {
-        expectAmount((result.yields[i]?.output ?? NaN) - (result.yields[i]?.input ?? NaN), y.yield, `yield ${i}`);
-        return;
-      }
-      expectAmount(result.yields[i]?.input, y.input, `yield ${i} input`);
-      expectAmount(result.yields[i]?.output, y.output, `yield ${i} output`);
+      // Of a position with several entries the input is what all of them put in
+      expectAmount(result.yields[i]?.input, y.input, `yield ${i} input`, tolerance);
+      expectAmount(result.yields[i]?.output, y.output, `yield ${i} output`, tolerance);
     });
-    expectAmount(result.finalEquity, expected.finalEquity, "final equity");
+    expectAmount(result.finalEquity, expected.finalEquity, "final equity", tolerance);
     expect(result.emulator).toEqual(expected.emulator && toSpec(expected.emulator));
   });
 });

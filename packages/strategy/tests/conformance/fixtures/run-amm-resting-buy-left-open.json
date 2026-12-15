@@ -1,0 +1,86 @@
+{
+  "name": "run-amm-resting-buy-left-open",
+  "tier": "run",
+  "description": "A buy is signalled on the last bar. An order lands on the bar after its signal, and there is no such bar, so the run ends with the buy neither filled nor refused.",
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "SOL",
+      "amount": "1"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "QUOTE",
+    "percentAmountToLock": null,
+    "slippage": null,
+    "emulator": {
+      "kind": "amm",
+      "params": {
+        "pool": "pumpCurve"
+      }
+    }
+  },
+  "bars": [
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "0.0000003",
+      "high": "0.0000003",
+      "low": "0.0000003",
+      "close": "0.0000003",
+      "volume": "1000000",
+      "quoteVolume": "0.3"
+    },
+    {
+      "instrument": "TOKEN/SOL",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "0.0000003",
+      "high": "0.0000003",
+      "low": "0.0000003",
+      "close": "0.0000003",
+      "volume": "1000000",
+      "quoteVolume": "0.3"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 1,
+      "timestamp": "2026-01-01T00:02:00Z",
+      "instrument": "TOKEN/SOL",
+      "side": "buy",
+      "orderKind": "market",
+      "price": "0.0000003",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [],
+      "refusals": [],
+      "feesByAsset": {},
+      "yields": [],
+      "finalEquity": "1",
+      "emulator": {
+        "kind": "amm",
+        "params": {
+          "pool": "pumpCurve",
+          "decimals": "6",
+          "totalSupply": "1000000000",
+          "curveFeeBps": "125",
+          "graduation": "refuse",
+          "networkFee": "0.000005",
+          "landing": "worstOfNext",
+          "barPrice": "average",
+          "barVolume": "quoteVolume"
+        }
+      }
+    }
+  }
+}

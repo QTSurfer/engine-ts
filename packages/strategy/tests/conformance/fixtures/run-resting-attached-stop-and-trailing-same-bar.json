@@ -101,6 +101,18 @@
           "quote": "10000",
           "fee": "0.1",
           "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:03:00Z",
+          "barIndex": 2,
+          "signalBarIndex": null,
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "90",
+          "base": "99.9",
+          "quote": "8991",
+          "fee": "8.991",
+          "feeAsset": "USDT"
         }
       ],
       "refusals": [],
@@ -121,8 +133,5 @@
       ],
       "finalEquity": "8982.009"
     }
-  },
-  "attachedStopFills": [
-    2
-  ]
+  }
 }

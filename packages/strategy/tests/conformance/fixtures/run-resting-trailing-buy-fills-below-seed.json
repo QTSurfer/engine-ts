@@ -1,0 +1,159 @@
+{
+  "name": "run-resting-trailing-buy-fills-below-seed",
+  "tier": "run",
+  "description": "A trailing buy of 5 % is signalled at 100, with the funds all-in. The price falls to 70, the trail follows it down, and the buy fills at 73.5 on the bar that closes at 74. The entry is sized at the price it fills at, so it spends all the funds and buys about 136 base, not the 100 that the price of the signal would buy. A market sell on a later bar closes the position at 90. The buy leaves no trailing sell behind it.",
+  "amountTolerance": 1e-07,
+  "config": {
+    "strategy": "ScriptedStrategy",
+    "interval": "1m",
+    "signalPrice": "close of the bar the signal is emitted on",
+    "funding": {
+      "asset": "USDT",
+      "amount": "10000"
+    },
+    "fees": {
+      "model": "flat",
+      "buyRate": "0.001",
+      "sellRate": "0.001"
+    },
+    "feeLeg": "RECEIVED",
+    "percentAmountToLock": null,
+    "slippage": null
+  },
+  "bars": [
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:01:00Z",
+      "openTime": "2026-01-01T00:00:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "99",
+      "close": "100",
+      "volume": "100",
+      "quoteVolume": "10000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:02:00Z",
+      "openTime": "2026-01-01T00:01:00Z",
+      "open": "100",
+      "high": "101",
+      "low": "79",
+      "close": "80",
+      "volume": "100",
+      "quoteVolume": "8000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:03:00Z",
+      "openTime": "2026-01-01T00:02:00Z",
+      "open": "80",
+      "high": "81",
+      "low": "69",
+      "close": "70",
+      "volume": "100",
+      "quoteVolume": "7000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:04:00Z",
+      "openTime": "2026-01-01T00:03:00Z",
+      "open": "70",
+      "high": "75",
+      "low": "69",
+      "close": "74",
+      "volume": "100",
+      "quoteVolume": "7400"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:05:00Z",
+      "openTime": "2026-01-01T00:04:00Z",
+      "open": "74",
+      "high": "91",
+      "low": "73",
+      "close": "90",
+      "volume": "100",
+      "quoteVolume": "9000"
+    },
+    {
+      "instrument": "AAA/USDT",
+      "timestamp": "2026-01-01T00:06:00Z",
+      "openTime": "2026-01-01T00:05:00Z",
+      "open": "90",
+      "high": "91",
+      "low": "89",
+      "close": "90",
+      "volume": "100",
+      "quoteVolume": "9000"
+    }
+  ],
+  "signals": [
+    {
+      "barIndex": 0,
+      "timestamp": "2026-01-01T00:01:00Z",
+      "instrument": "AAA/USDT",
+      "side": "buy",
+      "orderKind": "stopTrailing",
+      "price": "100",
+      "sizePercent": null,
+      "trailPercent": "5"
+    },
+    {
+      "barIndex": 4,
+      "timestamp": "2026-01-01T00:05:00Z",
+      "instrument": "AAA/USDT",
+      "side": "sell",
+      "orderKind": "market",
+      "price": "90",
+      "sizePercent": null
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "fills": [
+        {
+          "timestamp": "2026-01-01T00:04:00Z",
+          "barIndex": 3,
+          "signalBarIndex": 0,
+          "instrument": "AAA/USDT",
+          "side": "buy",
+          "price": "73.5",
+          "base": "136.05442176",
+          "quote": "9999.99999936",
+          "fee": "0.13605442176",
+          "feeAsset": "AAA"
+        },
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "barIndex": 4,
+          "signalBarIndex": 4,
+          "instrument": "AAA/USDT",
+          "side": "sell",
+          "price": "90",
+          "base": "135.91836733824",
+          "quote": "12232.6530604416",
+          "fee": "12.2326530604416",
+          "feeAsset": "USDT"
+        }
+      ],
+      "refusals": [],
+      "feesByAsset": {
+        "AAA": "0.13605442176",
+        "USDT": "12.2326530604416"
+      },
+      "yields": [
+        {
+          "timestamp": "2026-01-01T00:05:00Z",
+          "instrument": "AAA/USDT",
+          "currency": "USDT",
+          "input": "9999.99999936",
+          "output": "12220.4204067411584",
+          "yield": "2220.4204073811584",
+          "yieldPercent": "22.2"
+        }
+      ],
+      "finalEquity": "12220.4204073811584"
+    }
+  }
+}
