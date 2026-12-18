@@ -1,0 +1,66 @@
+{
+  "name": "metrics-profit-loss",
+  "tier": "metrics",
+  "description": "Five trades (+30, -10, 0, +20, -20) on a capital of 1000, one day apart. Pins the trade-level profit and loss figures: gross profit and gross loss as sums, the zero-yield trade as a loss of nothing that still counts in lossCount and in the averageLoss denominator, payoffRatio 2.5, profitFactor 5/3, expectancy pnlTotal / totalTrades, and recoveryFactor pnlTotal / maxDrawdown (absolute fall). A figure that is undefined has no key in the canonical form.",
+  "initialCapital": 1000,
+  "instrument": "BTC/USDT",
+  "currency": "USDT",
+  "yields": [
+    {
+      "input": 1000,
+      "output": 1030,
+      "timestamp": 1700000000000
+    },
+    {
+      "input": 1000,
+      "output": 990,
+      "timestamp": 1700086400000
+    },
+    {
+      "input": 1000,
+      "output": 1000,
+      "timestamp": 1700172800000
+    },
+    {
+      "input": 1000,
+      "output": 1020,
+      "timestamp": 1700259200000
+    },
+    {
+      "input": 1000,
+      "output": 980,
+      "timestamp": 1700345600000
+    }
+  ],
+  "expected": {
+    "canonical": {
+      "totalTrades": 5,
+      "winCount": 2,
+      "lossCount": 3,
+      "winRate": 0.4,
+      "pnlTotal": 20,
+      "pnlTotalPercent": 2.0,
+      "maxDrawdown": 20,
+      "maxDrawdownPercent": 1.9230769230769231,
+      "grossProfit": 50,
+      "grossLoss": 30,
+      "averageWin": 25,
+      "averageLoss": 10,
+      "payoffRatio": 2.5,
+      "profitFactor": 1.6666666666666667,
+      "expectancy": 4,
+      "recoveryFactor": 1,
+      "equityCurve": [
+        1030,
+        1020,
+        1020,
+        1040,
+        1020
+      ]
+    }
+  },
+  "tolerances": {
+    "amounts": 1e-09,
+    "ratios": 0.0001
+  }
+}

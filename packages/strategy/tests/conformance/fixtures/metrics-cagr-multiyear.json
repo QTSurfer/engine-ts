@@ -28,6 +28,10 @@
       "cagr": 0.1,
       "maxDrawdown": 0,
       "maxDrawdownPercent": 0,
+      "grossProfit": 210,
+      "grossLoss": 0,
+      "averageWin": 105,
+      "expectancy": 105,
       "equityCurve": [
         1100,
         1210
