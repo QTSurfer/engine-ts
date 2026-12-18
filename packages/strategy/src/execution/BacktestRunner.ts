@@ -179,7 +179,7 @@ export class BacktestRunner {
     });
 
     try {
-      const attachment = attachmentContext(strategy, type, dataInstruments);
+      const attachment = attachmentContext(strategy, type, dataInstruments, config.attachData);
       // Before the first data point the strategy has seen no time, and a signal emitted from
       // onAttach would carry zero. The first data point's own time is the earliest deterministic
       // one, so the clock is lent to the hook. It is given back afterwards: a strategy whose
@@ -303,11 +303,15 @@ const SEGMENT = "spot";
  *   does not depend on the data or on insertion. The strategy's `acceptInstrument` is not asked. A
  *   symbol that is no instrument (not in `BASE/QUOTE` form) is replayed but not listed.
  * - `warmingUp`: false. A backtest replays its own warm-up as ordinary data.
+ * - `data`: the entries of `config.attachData`, none unless the caller gave some. A backtest has no
+ *   notice to carry them, so the caller says what it would have; every run given the same config
+ *   is given the same entries, and the context the strategy is detached with keeps them.
  */
 function attachmentContext(
   strategy: Strategy,
   type: MarketDataSource,
   dataInstruments: ReadonlySet<string>,
+  data: BacktestConfig["attachData"],
 ): StrategyContext {
   // An earlier run leaves its data symbols among those the strategy holds, so both halves are checked
   const symbols = [...new Set([...strategy.instruments, ...dataInstruments])].filter(isInstrumentSymbol);
@@ -323,6 +327,7 @@ function attachmentContext(
         .map((symbol) => Instrument.parse(symbol)),
     )
     .warmingUp(false)
+    .data(data)
     .build();
 }
 
