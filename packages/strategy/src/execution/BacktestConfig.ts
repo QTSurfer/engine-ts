@@ -88,4 +88,19 @@ export interface BacktestConfig {
    * so a fill policy of the run stays. The result carries the spec as resolved.
    */
   emulator?: EmulatorSpec;
+  /**
+   * The `data` of the notice that attaches the strategy to its source, as a live run gives it to
+   * `onAttach`: text values under text keys, read with `getData`, `hasData`, `getDataCount` and
+   * `getDataKey` of the context. A backtest has no notice, so the caller says what it would have
+   * carried; a strategy that sizes or refuses on a score it is attached with (a `risk.score`, a
+   * `signal.score`) can then be tested for those branches. Given as a `Map` or a plain object;
+   * absent, `null` or empty, the default, leaves the context without data. The entries are copied
+   * and sorted by key when the run starts, the context the strategy is detached with keeps them,
+   * and a config reused for several runs gives every run the same ones.
+   *
+   * The engine checks only that a key and a value are text, as `StrategyContext.builder().data()`
+   * does, and a run that is given anything else throws a `TypeError` before the first hook runs:
+   * the number and size of the entries are the platform's to limit, as for a notice.
+   */
+  attachData?: ReadonlyMap<string, string> | Readonly<Record<string, string>> | null;
 }
