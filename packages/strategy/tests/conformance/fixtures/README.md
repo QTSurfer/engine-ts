@@ -23,6 +23,10 @@ is decoupled from indicator parity.
 - Scales: a metric whose name ends in `Percent` is 0-100; `winRate` and `cagr` are ratios
   (`cagr` 0.10 is 10%). CAGR does not annualize a span shorter than one year: it is the plain
   equity return there.
+- A metric the canonical form has no key for is undefined and the engine reports it as `null`:
+  `averageWin`, `averageLoss`, `payoffRatio`, `profitFactor`, `expectancy` and `recoveryFactor`
+  are never infinite, `NaN` or a `0` that reads as a result. `grossProfit` and `grossLoss` are
+  always there.
 - Queued limit, stop and trailing orders resolve against the tick's `last` price only, at the
   start of the next tick (no same-tick lookahead).
 - A `run` fixture is the output of the Java engine: its numbers are exact decimal strings, compared
@@ -55,6 +59,7 @@ much*; the `feeLeg` says *in which asset*:
 | `metrics-mixed-trades.json` | metrics | win iff yield>0, Sortino denominator, equity curve, CAGR over a 365.25-day (exponent-1) span, weeklyReturns (fixed 7-day windows from first yield timestamp) |
 | `metrics-cagr-multiyear.json` | metrics | CAGR annualization — two trades exactly two 365.25-day years apart (exponent 1/2) so CAGR (0.10) differs from total return (0.21) |
 | `metrics-dirty-returns.json` | metrics | Sharpe and Sortino over the exact per-trade return (returns that are not exact at two significant digits), the equity curve and the weekly vector over a one-year span |
+| `metrics-profit-loss.json` | metrics | gross profit and gross loss, a zero-yield trade as a loss of nothing that still counts in `lossCount` and in the `averageLoss` denominator, payoff ratio, profit factor, expectancy, recovery factor |
 | `pipeline-percent-lock.json` | pipeline | fractional entry sizing: 50% of the available funds is committed, so the round trip trades 5 base (500 quote) and the yield basis is the 500 actually committed |
 | `pipeline-maker-taker.json` | pipeline | a maker/taker fee model charges the taker rate on both sides of a market round trip (the maker rate is only for limit fills) |
 | `pipeline-limit-fill.json` | pipeline | a queued limit buy resolves on the next tick against `last`, fills at the limit price as maker; the market exit is taker |

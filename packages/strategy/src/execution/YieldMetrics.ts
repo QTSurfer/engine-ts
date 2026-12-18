@@ -35,10 +35,38 @@ function adaptiveBucketWidth(spanMillis: number): number {
 }
 
 /**
+ * A running sum that keeps the rounding error of each addition and gives it back at the end
+ * (Neumaier's variant of Kahan summation), so the result stays within about one unit of the last
+ * place of the exact sum however many terms it takes. The Java engine adds trade yields as exact
+ * decimals; this is the nearest a double gets, and it keeps a sum of many trades of both signs
+ * from drifting.
+ */
+class CompensatedSum {
+  private sum = 0;
+  private error = 0;
+
+  add(value: number): void {
+    const total = this.sum + value;
+    this.error += Math.abs(this.sum) >= Math.abs(value) ? this.sum - total + value : value - total + this.sum;
+    this.sum = total;
+  }
+
+  get value(): number {
+    return this.sum + this.error;
+  }
+}
+
+/**
  * Snapshot of computed metrics at a point in time.
  *
  * Scales: a field whose name ends in `Percent` is on a 0-100 scale; `winRate` and `cagr` are
  * ratios (0.15 means 15%); `sharpeRatio` and `sortinoRatio` are unitless.
+ *
+ * `grossProfit` and `grossLoss` are sums in the quote currency, so they add up across accounts and
+ * runs; with `winCount` and `lossCount` they give back the averages, the payoff ratio and the profit
+ * factor of a total. `averageWin`, `averageLoss`, `payoffRatio`, `profitFactor`, `expectancy` and
+ * `recoveryFactor` are `null` when they are undefined (no trades, no wins, no losses, nothing lost,
+ * an equity that never fell): never infinite, and never a zero that would read as a result.
  */
 export interface YieldMetricsSnapshot {
   totalTrades: number;
@@ -56,9 +84,33 @@ export interface YieldMetricsSnapshot {
    * not annualized: they report the plain equity return.
    */
   cagr: number;
+  /** Largest peak-to-trough fall of the equity, in the quote currency. A fall is measured from a peak above zero. */
   maxDrawdown: number;
   /** Largest peak-to-trough fall of the equity, 0-100. */
   maxDrawdownPercent: number;
+  /** Sum of the yields of the winning trades (yield above zero), in the quote currency. 0 with no wins. */
+  grossProfit: number;
+  /**
+   * Sum of the losses of the other trades, in the quote currency, as a positive number. 0 with no
+   * losses. A trade that yielded nothing is a loss of nothing: it counts in `lossCount` and in the
+   * `averageLoss` denominator.
+   */
+  grossLoss: number;
+  /** `grossProfit / winCount`. `null` with no winning trade. */
+  averageWin: number | null;
+  /** `grossLoss / lossCount`, positive. `null` with no losing trade. */
+  averageLoss: number | null;
+  /** `averageWin / averageLoss`. `null` with no win, no loss, or when the losing trades lost nothing. */
+  payoffRatio: number | null;
+  /**
+   * `grossProfit / grossLoss`. 0 when every trade lost. `null` when nothing was lost (no trades, or
+   * only trades that did not lose): the ratio is undefined there, not infinite.
+   */
+  profitFactor: number | null;
+  /** `pnlTotal / totalTrades`, in the quote currency per trade. `null` with no trades. */
+  expectancy: number | null;
+  /** `pnlTotal / maxDrawdown` (the absolute fall, in the quote currency). `null` when the equity never fell. */
+  recoveryFactor: number | null;
   /**
    * Running equity after each yield (initialEquity + cumulative PnL), one point
    * per trade.
@@ -87,6 +139,10 @@ export class YieldMetrics {
   private readonly returns: number[] = [];
   private winCount = 0;
   private lossCount = 0;
+  private readonly grossProfit = new CompensatedSum();
+  private readonly grossLoss = new CompensatedSum();
+  /** Every yield, signed: the exact total that `expectancy` averages. */
+  private readonly netPnl = new CompensatedSum();
   private readonly yields: StrategyYield[] = [];
   private readonly equityCurve: number[] = [];
   private readonly equityPoints: EquityPoint[] = [];
@@ -116,9 +172,12 @@ export class YieldMetrics {
     // A trade is a win when its yield is strictly positive; a zero-yield trade is a loss.
     if (pnl > 0) {
       this.winCount++;
+      this.grossProfit.add(pnl);
     } else {
       this.lossCount++;
+      this.grossLoss.add(-pnl);
     }
+    this.netPnl.add(pnl);
     this.currentEquity += pnl;
     this.equityCurve.push(this.currentEquity);
     this.equityPoints.push({ timestamp: y.timestamp, equity: this.currentEquity });
@@ -130,12 +189,15 @@ export class YieldMetrics {
       this.peakEquity = this.currentEquity;
     }
 
-    const drawdown = this.peakEquity - this.currentEquity;
-    if (drawdown > this._maxDrawdown) {
-      this._maxDrawdown = drawdown;
-    }
-
+    // A fall is measured from a peak above zero, as the Java engine does: with no capital and an
+    // equity that has not yet been positive there is no peak to fall from, in the absolute figure
+    // as in the percentage.
     if (this.peakEquity > 0) {
+      const drawdown = this.peakEquity - this.currentEquity;
+      if (drawdown > this._maxDrawdown) {
+        this._maxDrawdown = drawdown;
+      }
+
       const drawdownPercent = (drawdown / this.peakEquity) * 100;
       if (drawdownPercent > this._maxDrawdownPercent) {
         this._maxDrawdownPercent = drawdownPercent;
@@ -212,6 +274,63 @@ export class YieldMetrics {
     return this._maxDrawdownPercent;
   }
 
+  /** Sum of the yields of the winning trades, in the quote currency. 0 with no wins. */
+  getGrossProfit(): number {
+    return this.grossProfit.value;
+  }
+
+  /**
+   * Sum of the losses of the losing trades, in the quote currency, as a positive number. 0 with no
+   * losses. A trade that yielded nothing is a loss of nothing (see {@link getWinCount}).
+   */
+  getGrossLoss(): number {
+    return this.grossLoss.value;
+  }
+
+  /** Mean yield of the winning trades: `grossProfit / winCount`. `null` with no winning trade. */
+  getAverageWin(): number | null {
+    return this.winCount === 0 ? null : this.grossProfit.value / this.winCount;
+  }
+
+  /**
+   * Mean loss of the losing trades: `grossLoss / lossCount`, positive. A trade that yielded
+   * nothing counts in the denominator, as it does in {@link getLossCount}. `null` with no losing
+   * trade.
+   */
+  getAverageLoss(): number | null {
+    return this.lossCount === 0 ? null : this.grossLoss.value / this.lossCount;
+  }
+
+  /**
+   * How much a win earns for each unit a loss costs: `averageWin / averageLoss`. `null` when there
+   * is no winning trade, no losing trade, or the losing trades lost nothing.
+   */
+  getPayoffRatio(): number | null {
+    const grossLoss = this.grossLoss.value;
+    if (this.winCount === 0 || this.lossCount === 0 || grossLoss === 0) return null;
+    return (this.grossProfit.value * this.lossCount) / (grossLoss * this.winCount);
+  }
+
+  /**
+   * What the winning trades earned for each unit the losing trades lost: `grossProfit / grossLoss`.
+   * 0 when every trade lost. `null` when nothing was lost (no trades, or only trades that did not
+   * lose), since the ratio is then undefined and not infinite.
+   */
+  getProfitFactor(): number | null {
+    const grossLoss = this.grossLoss.value;
+    return grossLoss === 0 ? null : this.grossProfit.value / grossLoss;
+  }
+
+  /** What a trade earns on average: `pnlTotal / totalTrades`, in the quote currency per trade. `null` with no trades. */
+  getExpectancy(): number | null {
+    return this.yields.length === 0 ? null : this.netPnl.value / this.yields.length;
+  }
+
+  /** How many times the worst fall of the equity the run earned: `pnlTotal / maxDrawdown`. `null` when the equity never fell. */
+  getRecoveryFactor(): number | null {
+    return this._maxDrawdown === 0 ? null : this.getPnlTotal() / this._maxDrawdown;
+  }
+
   getYields(): readonly StrategyYield[] {
     return this.yields;
   }
@@ -286,6 +405,14 @@ export class YieldMetrics {
       cagr: this.getCagr(),
       maxDrawdown: this.getMaxDrawdown(),
       maxDrawdownPercent: this.getMaxDrawdownPercent(),
+      grossProfit: this.getGrossProfit(),
+      grossLoss: this.getGrossLoss(),
+      averageWin: this.getAverageWin(),
+      averageLoss: this.getAverageLoss(),
+      payoffRatio: this.getPayoffRatio(),
+      profitFactor: this.getProfitFactor(),
+      expectancy: this.getExpectancy(),
+      recoveryFactor: this.getRecoveryFactor(),
       equityCurve: [...this.equityCurve],
       equityPoints: this.equityPoints.map((point) => ({ ...point })),
       weeklyReturns:

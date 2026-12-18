@@ -24,6 +24,7 @@ import type {
   FeeModel,
 } from "../../src/execution/simulation/FeeModel";
 import { YieldMetrics } from "../../src/execution/YieldMetrics";
+import type { YieldMetricsSnapshot } from "../../src/execution/YieldMetrics";
 
 /**
  * Backtest conformance harness. Loads the shared canonical fixtures (see
@@ -43,6 +44,37 @@ function loadFixture(name: string): any {
 function expectClose(actual: number, expected: number, relTol: number): void {
   const tol = Math.max(1e-12, Math.abs(expected) * relTol);
   expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tol);
+}
+
+/**
+ * The trade-level profit and loss figures against a canonical form. `grossProfit` and `grossLoss`
+ * are always there; a quotient the canonical form has no key for is undefined, so it is `null`.
+ */
+function expectProfitLoss(
+  snap: YieldMetricsSnapshot,
+  canonical: Record<string, number>,
+  tolAmount: number,
+  tolRatio: number,
+): void {
+  expectClose(snap.grossProfit, canonical.grossProfit, tolAmount);
+  expectClose(snap.grossLoss, canonical.grossLoss, tolAmount);
+  const quotients: Array<[keyof YieldMetricsSnapshot, number]> = [
+    ["averageWin", tolAmount],
+    ["averageLoss", tolAmount],
+    ["expectancy", tolAmount],
+    ["payoffRatio", tolRatio],
+    ["profitFactor", tolRatio],
+    ["recoveryFactor", tolRatio],
+  ];
+  for (const [key, tolerance] of quotients) {
+    const actual = snap[key] as number | null;
+    if (key in canonical) {
+      expect(actual, key).not.toBeNull();
+      expectClose(actual as number, canonical[key], tolerance);
+    } else {
+      expect(actual, key).toBeNull();
+    }
+  }
 }
 
 class ConformanceStrategy extends AbstractTickerStrategy {
@@ -184,6 +216,7 @@ describe("backtest conformance — metrics tier (metrics-mixed-trades)", () => {
     expectClose(snap.cagr, canonical.cagr, tolRatio);
     expectClose(snap.maxDrawdown, canonical.maxDrawdown, tolAmount);
     expectClose(snap.maxDrawdownPercent, canonical.maxDrawdownPercent, tolRatio);
+    expectProfitLoss(snap, canonical, tolAmount, tolRatio);
 
     expect(snap.equityCurve).toHaveLength(canonical.equityCurve.length);
     canonical.equityCurve.forEach((point: number, i: number) => {
@@ -243,6 +276,8 @@ describe("backtest conformance — CAGR tier (metrics-cagr-multiyear)", () => {
     expectClose(snap.pnlTotal, canonical.pnlTotal, tolAmount);
     expectClose(snap.pnlTotalPercent, canonical.pnlTotalPercent, tolRatio);
     expectClose(snap.cagr, canonical.cagr, tolRatio);
+    // Two wins and no loss, and an equity that never fell: only the wins have an average
+    expectProfitLoss(snap, canonical, tolAmount, tolRatio);
 
     // The distinguishing guard the single-year fixture cannot give.
     expect(snap.cagr).toBeLessThan(totalReturn);
@@ -295,6 +330,7 @@ describe("backtest conformance — metrics tier (metrics-dirty-returns)", () => 
     expectClose(snap.cagr, canonical.cagr, tolRatio);
     expectClose(snap.maxDrawdown, canonical.maxDrawdown, tolAmount);
     expectClose(snap.maxDrawdownPercent, canonical.maxDrawdownPercent, tolRatio);
+    expectProfitLoss(snap, canonical, tolAmount, tolRatio);
 
     expect(snap.equityCurve).toHaveLength(canonical.equityCurve.length);
     canonical.equityCurve.forEach((point: number, i: number) => {
@@ -308,6 +344,51 @@ describe("backtest conformance — metrics tier (metrics-dirty-returns)", () => 
     expect(weeklyReturns).toHaveLength(canonical.weeklyReturns.length);
     canonical.weeklyReturns.forEach((expected: number, i: number) => {
       expectClose(weeklyReturns[i], expected, tolAmount);
+    });
+  });
+});
+
+describe("backtest conformance — metrics tier (metrics-profit-loss)", () => {
+  // +30, -10, 0, +20, -20 on a capital of 1000: the zero-yield trade is a loss of nothing, so it is
+  // one of three losses (lossCount 3, averageLoss 30 / 3), and the equity falls 20 from its peak.
+  const fixture = loadFixture("metrics-profit-loss.json");
+  const canonical = fixture.expected.canonical;
+  const tolAmount: number = fixture.tolerances.amounts;
+  const tolRatio: number = fixture.tolerances.ratios;
+
+  function buildSnapshot(): YieldMetricsSnapshot {
+    const strategy = new ConformanceStrategy();
+    const metrics = new YieldMetrics(strategy, fixture.initialCapital);
+    for (const y of fixture.yields) {
+      metrics.addYield(
+        new DefaultStrategyYield(
+          fixture.instrument,
+          fixture.currency,
+          y.input,
+          y.output,
+          y.timestamp,
+        ),
+      );
+    }
+    return metrics.snapshot();
+  }
+
+  it("computes the trade-level profit and loss figures", () => {
+    const snap = buildSnapshot();
+
+    expect(snap.totalTrades).toBe(canonical.totalTrades);
+    expect(snap.winCount).toBe(canonical.winCount);
+    expect(snap.lossCount).toBe(canonical.lossCount);
+    expectClose(snap.winRate, canonical.winRate, tolRatio);
+    expectClose(snap.pnlTotal, canonical.pnlTotal, tolAmount);
+    expectClose(snap.pnlTotalPercent, canonical.pnlTotalPercent, tolRatio);
+    expectClose(snap.maxDrawdown, canonical.maxDrawdown, tolAmount);
+    expectClose(snap.maxDrawdownPercent, canonical.maxDrawdownPercent, tolRatio);
+    expectProfitLoss(snap, canonical, tolAmount, tolRatio);
+
+    expect(snap.equityCurve).toHaveLength(canonical.equityCurve.length);
+    canonical.equityCurve.forEach((point: number, i: number) => {
+      expectClose(snap.equityCurve[i], point, tolAmount);
     });
   });
 });

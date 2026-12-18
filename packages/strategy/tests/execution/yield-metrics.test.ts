@@ -370,3 +370,158 @@ describe("YieldMetrics.getAdaptivePeriodReturns", () => {
     metrics.dispose();
   });
 });
+
+describe("YieldMetrics profit and loss figures", () => {
+  const T0 = 1700000000000;
+  const DAY = 86400000;
+
+  function setup(initialEquity = 1000) {
+    const strategy = new TestStrategy();
+    const metrics = new YieldMetrics(strategy, initialEquity);
+    return { strategy, metrics };
+  }
+
+  /** The yields of the spec's reference case: +30, -10, 0, +20, -20 on a capital of 1000. */
+  function emitReferenceCase(strategy: TestStrategy) {
+    [30, -10, 0, 20, -20].forEach((pnl, i) => strategy.testEmitYield(1000, 1000 + pnl, T0 + i * DAY));
+  }
+
+  it("reports the reference case", () => {
+    const { strategy, metrics } = setup();
+    emitReferenceCase(strategy);
+
+    const snap = metrics.snapshot();
+    expect(snap.winCount).toBe(2);
+    expect(snap.lossCount).toBe(3);
+    expect(snap.grossProfit).toBe(50);
+    expect(snap.grossLoss).toBe(30);
+    expect(snap.averageWin).toBe(25);
+    expect(snap.averageLoss).toBe(10);
+    expect(snap.payoffRatio).toBe(2.5);
+    expect(snap.profitFactor).toBeCloseTo(5 / 3, 15);
+    expect(snap.expectancy).toBe(4);
+    expect(snap.maxDrawdown).toBe(20);
+    expect(snap.recoveryFactor).toBe(1);
+    metrics.dispose();
+  });
+
+  it("a zero-yield trade is a loss of nothing that still counts as a loss", () => {
+    const { strategy, metrics } = setup();
+    strategy.testEmitYield(1000, 1020, T0);
+    strategy.testEmitYield(1000, 1000, T0 + DAY);
+
+    expect(metrics.getLossCount()).toBe(1);
+    expect(metrics.getGrossLoss()).toBe(0);
+    expect(metrics.getAverageLoss()).toBe(0);
+    // Nothing was lost, so the ratios against the loss are undefined, not infinite
+    expect(metrics.getProfitFactor()).toBeNull();
+    expect(metrics.getPayoffRatio()).toBeNull();
+    metrics.dispose();
+  });
+
+  it("is undefined, not zero, with no trades", () => {
+    const { metrics } = setup();
+    const snap = metrics.snapshot();
+
+    expect(snap.grossProfit).toBe(0);
+    expect(snap.grossLoss).toBe(0);
+    expect(snap.averageWin).toBeNull();
+    expect(snap.averageLoss).toBeNull();
+    expect(snap.payoffRatio).toBeNull();
+    expect(snap.profitFactor).toBeNull();
+    expect(snap.expectancy).toBeNull();
+    expect(snap.recoveryFactor).toBeNull();
+    metrics.dispose();
+  });
+
+  it("with wins only, nothing is lost", () => {
+    const { strategy, metrics } = setup();
+    strategy.testEmitYield(1000, 1100, T0);
+    strategy.testEmitYield(1000, 1050, T0 + DAY);
+
+    const snap = metrics.snapshot();
+    expect(snap.grossProfit).toBe(150);
+    expect(snap.grossLoss).toBe(0);
+    expect(snap.averageWin).toBe(75);
+    expect(snap.averageLoss).toBeNull();
+    expect(snap.payoffRatio).toBeNull();
+    expect(snap.profitFactor).toBeNull();
+    expect(snap.expectancy).toBe(75);
+    // The equity never fell
+    expect(snap.recoveryFactor).toBeNull();
+    metrics.dispose();
+  });
+
+  it("with losses only, the profit factor is 0 and there is no average win", () => {
+    const { strategy, metrics } = setup();
+    strategy.testEmitYield(1000, 900, T0);
+    strategy.testEmitYield(1000, 950, T0 + DAY);
+
+    const snap = metrics.snapshot();
+    expect(snap.grossProfit).toBe(0);
+    expect(snap.grossLoss).toBe(150);
+    expect(snap.averageWin).toBeNull();
+    expect(snap.averageLoss).toBe(75);
+    expect(snap.payoffRatio).toBeNull();
+    expect(snap.profitFactor).toBe(0);
+    expect(snap.expectancy).toBe(-75);
+    expect(snap.recoveryFactor).toBe(-1);
+    metrics.dispose();
+  });
+
+  it("the recovery factor is undefined while the equity never fell", () => {
+    const { strategy, metrics } = setup();
+    strategy.testEmitYield(1000, 1100, T0);
+    expect(metrics.getMaxDrawdown()).toBe(0);
+    expect(metrics.getRecoveryFactor()).toBeNull();
+
+    strategy.testEmitYield(1000, 950, T0 + DAY);
+    expect(metrics.getMaxDrawdown()).toBe(50);
+    expect(metrics.getRecoveryFactor()).toBe(1);
+    metrics.dispose();
+  });
+
+  it("with no capital a fall is measured only from a peak above zero, as the percentage is", () => {
+    const { strategy, metrics } = setup(0);
+
+    // Equity -10, then -5: it has never been positive, so there is no peak to fall from
+    strategy.testEmitYield(100, 90, T0);
+    strategy.testEmitYield(100, 105, T0 + DAY);
+    expect(metrics.getMaxDrawdown()).toBe(0);
+    expect(metrics.getMaxDrawdownPercent()).toBe(0);
+    expect(metrics.getRecoveryFactor()).toBeNull();
+
+    // Equity 15, then 10: a fall of 5 from a peak of 15
+    strategy.testEmitYield(100, 120, T0 + 2 * DAY);
+    strategy.testEmitYield(100, 95, T0 + 3 * DAY);
+    expect(metrics.getMaxDrawdown()).toBe(5);
+    expect(metrics.getMaxDrawdownPercent()).toBeCloseTo((5 / 15) * 100, 12);
+    // 10 earned over a worst fall of 5
+    expect(metrics.getRecoveryFactor()).toBe(2);
+    metrics.dispose();
+  });
+
+  it("never reports a non-finite figure", () => {
+    const { strategy, metrics } = setup();
+    emitReferenceCase(strategy);
+    strategy.testEmitYield(1000, 1000, T0 + 9 * DAY);
+
+    for (const value of Object.values(metrics.snapshot())) {
+      if (typeof value === "number") expect(Number.isFinite(value)).toBe(true);
+    }
+    metrics.dispose();
+  });
+
+  it("keeps the sums exact across many trades, where a plain sum drifts", () => {
+    const { metrics } = setup();
+    const gain = { instrument: "BTC/USDT", currency: "USDT", input: 0, output: 0 };
+    // 0.1 is not exact in binary: ten plain additions give 0.9999999999999999
+    for (let i = 0; i < 10; i++) {
+      metrics.addYield({ ...gain, timestamp: T0 + i, getYield: () => 0.1, getYieldPercent: () => 0 });
+    }
+    expect(metrics.getGrossProfit()).toBe(1);
+    expect(metrics.getAverageWin()).toBe(0.1);
+    expect(metrics.getExpectancy()).toBe(0.1);
+    metrics.dispose();
+  });
+});

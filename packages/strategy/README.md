@@ -161,8 +161,11 @@ console.log(`Win rate: ${(result.metrics.winRate * 100).toFixed(1)}%`);
 console.log(`PnL: ${result.metrics.pnlTotal.toFixed(2)}`);
 console.log(`Sharpe: ${result.metrics.sharpeRatio.toFixed(2)}`);
 console.log(`Max drawdown: ${result.metrics.maxDrawdownPercent.toFixed(1)}%`);
+console.log(`Profit factor: ${result.metrics.profitFactor?.toFixed(2) ?? "n/a"}`);
 console.log(`Final balance: ${result.finalBalance.toFixed(2)}`);
 ```
+
+The trade-level figures `grossProfit` and `grossLoss` are sums, so they add up across runs. `averageWin`, `averageLoss`, `payoffRatio`, `profitFactor`, `expectancy` and `recoveryFactor` are `null` when they are undefined (no trades, no wins, no losses, nothing lost, an equity that never fell): never infinite, and never a zero that reads as a result.
 
 As in the Java engine, `BacktestRunner` does not call `strategy.accept(...)`: it replays every data point it is given. The instruments a strategy accepts select what is subscribed to or run; a caller that wants to check a session against them asks `strategy.acceptInstrument(Instrument.parse(symbol))`.
 
