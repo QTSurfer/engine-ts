@@ -1,5 +1,19 @@
 # @qtsurfer/strategy
 
+## 0.23.0
+
+### Minor Changes
+
+- [#33](https://github.com/QTSurfer/engine-ts/pull/33) [`5449fcc`](https://github.com/QTSurfer/engine-ts/commit/5449fcc931ac1825b999c7d1e04f38b76f425315) Thanks [@mrmx](https://github.com/mrmx)! - `BacktestConfig` has a new `attachData`: the `data` of the notice that attaches the strategy to its source, as a live run gives it to `onAttach` (text values under text keys, given as a `Map` or a plain object, read with `getData`, `hasData`, `getDataCount` and `getDataKey`). A backtest has no notice, so a strategy that sizes or refuses on a score it is attached with (a `risk.score`, a `signal.score`) could not be tested for those branches; now the caller says what the notice would have carried. `run` and `runKlines` hand the entries to `onAttach`, the context the strategy is detached with keeps them, and a config reused for several runs gives every run the same ones. Without it, or with `null` or an empty map, the context has no data, as before. A key or a value that is not text fails the run with a `TypeError` before any hook runs.
+
+- [#32](https://github.com/QTSurfer/engine-ts/pull/32) [`e779eae`](https://github.com/QTSurfer/engine-ts/commit/e779eae06ded74df4847b8435a4cd6ef3befdc0a) Thanks [@mrmx](https://github.com/mrmx)! - `YieldMetrics` and its snapshot report the trade-level profit and loss figures of the Java engine, with the same definitions: `grossProfit` and `grossLoss` (sums in the quote currency, the loss as a positive number), `averageWin`, `averageLoss`, `payoffRatio`, `profitFactor`, `expectancy` and `recoveryFactor`. A zero-yield trade is a loss of nothing: it counts in `lossCount` and in the `averageLoss` denominator. The six quotients are `null` when they are undefined (no trades, no wins, no losses, nothing lost, an equity that never fell), never infinite or `NaN`, and never a zero that would read as a result. The sums are kept with compensated addition, so they stay within one unit of the last place of the exact sum however many trades there are. `maxDrawdown` is now measured, like `maxDrawdownPercent` already was, only from a peak above zero, as in the Java engine: with no initial capital and an equity that has not yet been positive there is no peak to fall from, so both stay 0. A run with a positive initial capital is unchanged.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @qtsurfer/core@0.23.0
+  - @qtsurfer/indicators@0.23.0
+
 ## 0.22.0
 
 ### Minor Changes
