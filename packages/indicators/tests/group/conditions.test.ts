@@ -70,8 +70,50 @@ describe("the conditions of the group", () => {
     expect(trace(group().isTrue("even", "price", (v) => v % 2 === 0), "even")).toEqual([1, 1, 1, 0, 0, 1, 0, 1, 1, 1]);
   });
 
-  it("the filters keep the last value that passed and stay so", () => {
-    expect(trace(group().lessThan("lt", "price", 105), "lt")).toEqual([100, 100, 100, 99, 101, 104, 103, 80, 80, 80]);
+  it("the short forms give the same flags as the is* forms", () => {
+    expect(trace(group().lessThan("lt", "price", 105), "lt"), "< 105").toEqual([1, 0, 0, 1, 1, 1, 1, 1, 0, 0]);
+    expect(trace(group().greatThan("gt", "price", 105), "gt"), "> 105").toEqual([0, 1, 1, 0, 0, 0, 0, 0, 1, 1]);
+    expect(trace(group().greatOrEqual("ge", "price", 110), "ge"), ">= 110").toEqual([0, 1, 1, 0, 0, 0, 0, 0, 1, 1]);
+    expect(trace(group().lessOrEqual("le", "price", 101), "le"), "<= 101").toEqual([1, 0, 0, 1, 1, 0, 0, 1, 0, 0]);
+    expect(trace(group().lessThan("lt", "price", 110), "lt"), "< 110, strict").toEqual([1, 0, 0, 1, 1, 1, 1, 1, 0, 0]);
+    expect(trace(group().greatThan("gt", "price", 110), "gt"), "> 110, strict").toEqual([0, 0, 0, 0, 0, 0, 0, 0, 1, 1]);
+    expect(trace(group().equal("eq", "price", 110), "eq"), "== 110").toEqual([0, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+    expect(trace(group().notEqual("ne", "price", 110), "ne"), "!= 110").toEqual([1, 0, 0, 1, 1, 1, 1, 1, 1, 1]);
+  });
+
+  it("the short forms register a condition and follow the readiness of their source", () => {
+    const g = group()
+      .sma("avg", 3)
+      .equal("eq", "avg", 100)
+      .notEqual("ne", "avg", 0)
+      .greatThan("gt", "avg", 0)
+      .greatOrEqual("ge", "avg", 0)
+      .lessThan("lt", "avg", 1000)
+      .lessOrEqual("le", "avg", 1000);
+    const names = ["eq", "ne", "gt", "ge", "lt", "le"];
+
+    g.indicators.updateFrom(tick(100));
+    g.indicators.updateFrom(tick(100));
+    for (const name of names) {
+      const condition = g.getExisting(name);
+      expect(condition.getId!(), name).toBe(ConditionRTIndicator.ID);
+      expect(condition.getMeta!().get(IndicatorMeta.SOURCE), name).toBe("avg");
+      expect(condition.getMeta!().get(IndicatorMeta.RANGE), name).toBe("0:1");
+      expect(condition.isReady(), name).toBe(false);
+      expect(g.isValue(name), name).toBe(false);
+    }
+
+    g.indicators.updateFrom(tick(100));
+    for (const name of names) {
+      expect(g.getExisting(name).isReady(), name).toBe(true);
+      expect(g.getIndicatorValue(name), name).toBe(1);
+    }
+  });
+
+  it("predicate keeps the last value that passed", () => {
+    expect(trace(group().predicate("low", "price", (v) => v < 105), "low")).toEqual([
+      100, 100, 100, 99, 101, 104, 103, 80, 80, 80,
+    ]);
   });
 
   it("a condition registers a descriptor for the charts", () => {
