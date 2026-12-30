@@ -1,5 +1,0 @@
----
-"@qtsurfer/strategy": minor
----
-
-`YieldMetrics` and its snapshot report the trade-level profit and loss figures of the Java engine, with the same definitions: `grossProfit` and `grossLoss` (sums in the quote currency, the loss as a positive number), `averageWin`, `averageLoss`, `payoffRatio`, `profitFactor`, `expectancy` and `recoveryFactor`. A zero-yield trade is a loss of nothing: it counts in `lossCount` and in the `averageLoss` denominator. The six quotients are `null` when they are undefined (no trades, no wins, no losses, nothing lost, an equity that never fell), never infinite or `NaN`, and never a zero that would read as a result. The sums are kept with compensated addition, so they stay within one unit of the last place of the exact sum however many trades there are. `maxDrawdown` is now measured, like `maxDrawdownPercent` already was, only from a peak above zero, as in the Java engine: with no initial capital and an equity that has not yet been positive there is no peak to fall from, so both stay 0. A run with a positive initial capital is unchanged.
