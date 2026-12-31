@@ -17,6 +17,7 @@ import { TickerRTIndicator } from "$group/TickerRTIndicator";
 import { ClampPredicateRTIndicator } from "$numeric/ClampPredicateRTIndicator";
 import { ClampRTIndicator } from "$numeric/ClampRTIndicator";
 import { ConditionalRTIndicator } from "$numeric/ConditionalRTIndicator";
+import { ConditionRTIndicator } from "$numeric/ConditionRTIndicator";
 import { PredicateRTIndicator } from "$numeric/PredicateRTIndicator";
 import { ReadOnlyRTIndicator } from "$numeric/ReadOnlyRTIndicator";
 import { TransformRTIndicator } from "$numeric/TransformRTIndicator";
@@ -310,24 +311,23 @@ describe("stochRsi", () => {
 });
 
 describe("the comparisons", () => {
-  // price 5, 12, 8, 15. Without branches, the entry holds the price while the comparison holds and
-  // keeps the last such price otherwise; it starts at the source's value, 0.
+  // price 5, 12, 8, 15. Without branches the entry is a condition: 1 while the comparison holds, 0 otherwise.
   const WITHOUT_BRANCHES: Array<[string, number, number[]]> = [
-    ["greatThan", 12, [0, 0, 0, 15]],
-    ["greatOrEqual", 12, [0, 12, 12, 15]],
-    ["lessThan", 8, [5, 5, 5, 5]],
-    ["lessOrEqual", 8, [5, 5, 8, 8]],
-    ["equal", 12, [0, 12, 12, 12]],
-    ["notEqual", 12, [5, 5, 8, 15]],
+    ["greatThan", 12, [0, 0, 0, 1]],
+    ["greatOrEqual", 12, [0, 1, 0, 1]],
+    ["lessThan", 8, [1, 0, 0, 0]],
+    ["lessOrEqual", 8, [1, 0, 1, 0]],
+    ["equal", 12, [0, 1, 0, 0]],
+    ["notEqual", 12, [1, 0, 1, 1]],
   ];
 
-  it.each(WITHOUT_BRANCHES)("%s(name, indicator, coefficient) filters the source", (method, coefficient, expected) => {
+  it.each(WITHOUT_BRANCHES)("%s(name, indicator, coefficient) is a condition", (method, coefficient, expected) => {
     const group = branchGroup();
     const call = group[method as "greatThan"].bind(group);
     expect(growth(group, () => call("cmp", "price", coefficient))).toBe(1);
     expect(series(group, "cmp", PRICES)).toEqual(expected);
-    expect(group.getExisting("cmp")).toBeInstanceOf(PredicateRTIndicator);
-    expect(metaOf(group, "cmp")).toEqual({});
+    expect(group.getExisting("cmp")).toBeInstanceOf(ConditionRTIndicator);
+    expect(metaOf(group, "cmp")).toEqual({ id: "condition", src: "price", rng: "0:1", dsp: "N" });
   });
 
   // With then = hi (2 x price) and else = lo (-1 x price): 5 -> -5 | 24 | -8 | 30 depending on the comparison.
@@ -394,10 +394,11 @@ describe("predicate", () => {
     expect(metaOf(group, "even")).toEqual({});
   });
 
-  it("is what the comparison without branches is", () => {
+  it("is not the comparison without branches, which is a flag", () => {
     const viaPredicate = run((g) => g.predicate("cmp", "price", (v) => v > 10), "cmp", PRICES);
     const viaComparison = run((g) => g.greatThan("cmp", "price", 10), "cmp", PRICES);
-    expect(viaPredicate).toEqual(viaComparison);
+    expect(viaPredicate).toEqual([0, 12, 12, 15]);
+    expect(viaComparison).toEqual([0, 1, 0, 1]);
   });
 });
 

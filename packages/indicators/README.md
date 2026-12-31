@@ -88,6 +88,8 @@ group.addPrice().macd().cci(20).stochRsi(14).clamp("price", 0, 100);
 group.greatThan("overbought", "rsi14", 70, "price", "ema12"); // the price while rsi14 > 70, else ema12
 ```
 
+With a number only, `equal`, `notEqual`, `greatThan`, `greatOrEqual`, `lessThan` and `lessOrEqual` are the same conditions as their `is*` forms: 1 while the comparison holds, 0 otherwise. `predicate` is the filter that keeps the last value that passed.
+
 ## Names and metadata
 
 An indicator is registered under a plain name and looked up by it: `.rsi(14)` registers `rsi14`, `.distance("price", "ema12")` registers `distpriceema12`, `.percentChange("price")` registers `pchgprice` (`.rateChange("price")` registers `chgprice`), and `.bollingerBandwidth("bb")` registers `bbBW`. No display suffix is added to a name.

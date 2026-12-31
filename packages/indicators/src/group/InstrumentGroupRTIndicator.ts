@@ -846,8 +846,8 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
   }
 
   /**
-   * The six comparisons come in two shapes. With a coefficient only, the entry holds the source's
-   * value while the comparison holds and keeps the last such value otherwise. With `thenIndicator`
+   * The six comparisons come in two shapes. With a coefficient only, the entry is the same condition
+   * as its `is*` form: 1 while the comparison holds, 0 otherwise. With `thenIndicator`
    * (and optionally `elseIndicator`) it takes that indicator's value when the comparison holds, the
    * else indicator's when it does not, and keeps its value when there is no else indicator. An
    * `elseIndicator` that is not registered means no else indicator; a missing `thenIndicator` fails.
@@ -966,8 +966,8 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
   }
 
   // The conditions: 1 while it holds and 0 while it does not, to be read as a flag with isValue(name)
-  // or composed with the other indicators. equal(name, ind, c) and its kin above are filters, which
-  // keep the last value that passed; these are their boolean twins.
+  // or composed with the other indicators. equal(name, ind, c) and its kin above are the same
+  // conditions under their shorter names; predicate(name, ind, fn) is the filter.
 
   /** 1 while `indicator` equals `coefficient`, 0 otherwise. */
   isEqual(name: string, indicator: string, coefficient: number): this {
@@ -1085,10 +1085,10 @@ export class InstrumentGroupRTIndicator extends AbstractRTIndicator {
     thenIndicator: string | undefined,
     elseIndicator: string | undefined,
   ): this {
-    const source = this.indicators.getReadOnlyExisting(indicator);
     if (thenIndicator === undefined) {
-      return this.add(name, new PredicateRTIndicator(source, test));
+      return this.condition(name, indicator, test);
     }
+    const source = this.indicators.getReadOnlyExisting(indicator);
     return this.add(
       name,
       new ConditionalRTIndicator(
