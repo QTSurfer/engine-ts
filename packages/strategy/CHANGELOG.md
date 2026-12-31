@@ -1,5 +1,13 @@
 # @qtsurfer/strategy
 
+## 0.24.0
+
+### Patch Changes
+
+- Updated dependencies [[`4138d71`](https://github.com/QTSurfer/engine-ts/commit/4138d71176d6314af7471ce8b580e06378c3c12f)]:
+  - @qtsurfer/indicators@0.24.0
+  - @qtsurfer/core@0.24.0
+
 ## 0.23.0
 
 ### Minor Changes
